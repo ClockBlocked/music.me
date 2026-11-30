@@ -896,75 +896,29 @@ class AppNavigator {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  go(...args) {
-    return this.navigation.go(...args);
-  }
-  async switchAlbum(...args) {
-    return this.navigation.switchAlbum(...args);
-  }
-  _pageTransition(...args) {
-    return this.navigation._pageTransition(...args);
-  }
-  async _commit(...args) {
-    return this.navigation._commit(...args);
-  }
-  setUrl(...args) {
-    return this.navigation.setUrl(...args);
-  }
-  goTo(...args) {
-    return this.navigation.goTo(...args);
-  }
-  pathFor(...args) {
-    return this.routes.pathFor(...args);
-  }
-  _libraryPath(...args) {
-    return this.routes._libraryPath(...args);
-  }
-  _swapArtistSections(...args) {
-    return this.routes._swapArtistSections(...args);
-  }
-  _parsePlaylist(...args) {
-    return this.routes._parsePlaylist(...args);
-  }
-  async _parseArtist(...args) {
-    return this.routes._parseArtist(...args);
-  }
-  _parseLibrary(...args) {
-    return this.routes._parseLibrary(...args);
-  }
-  _parseDiscover(...args) {
-    return this.routes._parseDiscover(...args);
-  }
-  async syncFromUrl(...args) {
-    return this.sync.syncFromUrl(...args);
-  }
-  onPopState(...args) {
-    return this.sync.onPopState(...args);
-  }
-  updateActiveNav(...args) {
-    return this.sync.updateActiveNav(...args);
-  }
-  updateTitle(...args) {
-    return this.sync.updateTitle(...args);
-  }
-  updateBreadcrumbs(...args) {
-    return this.sync.updateBreadcrumbs(...args);
-  }
-  toggleBreadcrumb(...args) {
-    return this.sync.toggleBreadcrumb(...args);
-  }
-  _normalize(...args) {
-    return this.utils._normalize(...args);
-  }
-  _push(...args) {
-    return this.utils._push(...args);
-  }
-  _renderCrumbs(...args) {
-    return this.utils._renderCrumbs(...args);
-  }
-  getBreadcrumbs(...args) {
-    return this.utils.getBreadcrumbs(...args);
-  }
+  go(...args) { return this.navigation.go(...args); }
+  async switchAlbum(...args) { return this.navigation.switchAlbum(...args); }
+  _pageTransition(...args) { return this.navigation._pageTransition(...args); }
+  async _commit(...args) { return this.navigation._commit(...args); }
+  setUrl(...args) { return this.navigation.setUrl(...args); }
+  goTo(...args) { return this.navigation.goTo(...args); }
+  pathFor(...args) { return this.routes.pathFor(...args); }
+  _libraryPath(...args) { return this.routes._libraryPath(...args); }
+  _swapArtistSections(...args) { return this.routes._swapArtistSections(...args); }
+  _parsePlaylist(...args) { return this.routes._parsePlaylist(...args); }
+  async _parseArtist(...args) { return this.routes._parseArtist(...args); }
+  _parseLibrary(...args) { return this.routes._parseLibrary(...args); }
+  _parseDiscover(...args) { return this.routes._parseDiscover(...args); }
+  async syncFromUrl(...args) { return this.sync.syncFromUrl(...args); }
+  onPopState(...args) { return this.sync.onPopState(...args); }
+  updateActiveNav(...args) { return this.sync.updateActiveNav(...args); }
+  updateTitle(...args) { return this.sync.updateTitle(...args); }
+  updateBreadcrumbs(...args) { return this.sync.updateBreadcrumbs(...args); }
+  toggleBreadcrumb(...args) { return this.sync.toggleBreadcrumb(...args); }
+  _normalize(...args) { return this.utils._normalize(...args); }
+  _push(...args) { return this.utils._push(...args); }
+  _renderCrumbs(...args) { return this.utils._renderCrumbs(...args); }
+  getBreadcrumbs(...args) { return this.utils.getBreadcrumbs(...args); }
 }
 
 window.Spinner = Spinner;
