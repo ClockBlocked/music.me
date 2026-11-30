@@ -48,7 +48,6 @@ class AppShell {
   // ----------------------------------------------------------
   // LIFECYCLE: cohesive behavior and related operations.
   lifecycle = {
-    // start: original logic preserved.
     start: (attempts = 0) => {
       if (window.uiManager) {
         this.ui = window.uiManager;
@@ -58,7 +57,6 @@ class AppShell {
       }
     },
 
-    // init: original logic preserved.
     init: () => {
       this.bindActions();
       this.syncActiveNav(this.ui.state.currentPage || "home");
@@ -77,7 +75,6 @@ class AppShell {
 
   // EVENTS: cohesive behavior and related operations.
   events = {
-    // bindActions: original logic preserved.
     bindActions: () => {
       if (this.bound) return;
       this.bound = true;
@@ -134,13 +131,11 @@ class AppShell {
       });
     },
 
-    // on: original logic preserved.
     on: (id, fn) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener("click", (e) => { e.preventDefault(); fn(e); });
     },
 
-    // handleAction: original logic preserved.
     handleAction: (action, e) => {
       const ui = this.ui;
       switch (action) {
@@ -174,7 +169,6 @@ class AppShell {
 
   // SYNC: cohesive behavior and related operations.
   sync = {
-    // syncActiveNav: original logic preserved.
     syncActiveNav: (page) => {
       const map = {
         home: "home",
@@ -193,7 +187,6 @@ class AppShell {
         .forEach((btn) => btn.classList.toggle("active", btn.dataset.nav === active));
     },
 
-    // syncThemeIcon: original logic preserved.
     syncThemeIcon: () => {
       const dark = document.documentElement.getAttribute("data-theme") !== "light" &&
                    document.documentElement.getAttribute("data-theme") !== "bloom";
@@ -203,7 +196,6 @@ class AppShell {
       });
     },
 
-    // syncFollowStates: original logic preserved.
     syncFollowStates: () => {
       document.querySelectorAll(".railFollow[data-artist-id]").forEach((btn) => {
         const following = !!this.ui.favorites?.isArtist?.(btn.dataset.artistId);
@@ -212,7 +204,6 @@ class AppShell {
       });
     },
 
-    // syncRailPlayer: original logic preserved.
     syncRailPlayer: (force = false) => {
       const state = this.ui?.state;
       if (!state) return;
@@ -270,7 +261,6 @@ class AppShell {
       this.syncRailProgress();
     },
 
-    // syncRailProgress: original logic preserved.
     syncRailProgress: (pctStr, cur, total) => {
       const state = this.ui?.state;
       if (!state) return;
@@ -289,7 +279,6 @@ class AppShell {
 
   // VIEWS: cohesive behavior and related operations.
   views = {
-    // renderTopArtists: original logic preserved.
     renderTopArtists: () => {
       const host = document.getElementById("rail-top-artists");
       if (!host) return;
@@ -329,7 +318,6 @@ class AppShell {
 
   // CONTROLS: cohesive behavior and related operations.
   controls = {
-    // toggleFollow: original logic preserved.
     toggleFollow: (artistId) => {
       if (!artistId || !this.ui.favorites?.toggleArtist) return;
       Promise.resolve(this.ui.favorites.toggleArtist(artistId)).then(() => {
@@ -337,7 +325,6 @@ class AppShell {
       });
     },
 
-    // shufflePlay: original logic preserved.
     shufflePlay: async () => {
       const index = window.MusicStore?.index || [];
       if (!index.length) return;
@@ -369,7 +356,6 @@ class AppShell {
 
   // UTILS: cohesive behavior and related operations.
   utils = {
-    // pickTopArtists: original logic preserved.
     pickTopArtists: () => {
       const index = window.MusicStore?.index || [];
       if (!index.length) return [];
