@@ -46,21 +46,6 @@ class UIManager {
     });
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   toggleTheme() { Prefs.applyTheme(Prefs.nextToggle()); }
 
 
@@ -72,15 +57,8 @@ class UIManager {
   updateMiniPlayer()  { this.player.renderMiniPlayer(); }
   updateProgressOnly() { this.player.updateProgressOnly(); }
 
-
-
-
-
-
-
   // NAVIGATION — operations grouped by responsibility.
   navigation = {
-    // ensurePage — original method implementation.
     ensurePage: async (page) => {
       const mapping = {
         home: "homePage",
@@ -110,14 +88,12 @@ class UIManager {
       return this._pageLoads.get(key);
     },
 
-    // navigate — original method implementation.
     navigate: (page, artistId = null, albumId = null) => {
       if (!this.skipProgress && window.NProgress) NProgress.start();
       this.skipProgress = false;
       return this.navigator.go(page, { artistId, albumId });
     },
 
-    // editPlaylist — original method implementation.
     editPlaylist: (playlistId) => {
       const playlist = this.state.playlists.find((p) => String(p.id) === String(playlistId));
       this.state.editingPlaylistId = playlistId;
@@ -125,7 +101,6 @@ class UIManager {
       return this.navigator.goEditPlaylist(playlistId);
     },
 
-    // createPlaylist — original method implementation.
     createPlaylist: async () => {
       const page = await this.ensurePage("createPlaylist");
       page.reset();
@@ -136,7 +111,6 @@ class UIManager {
 
   // EVENTS — operations grouped by responsibility.
   events = {
-    // handlePopState — original method implementation.
     handlePopState: () => {
       this.navigator.onPopState();
     },
@@ -144,7 +118,6 @@ class UIManager {
 
   // VIEWS — operations grouped by responsibility.
   views = {
-    // render — original method implementation.
     render: () => {
       this.main = document.getElementById("main-content");
       this.scrollToTop();
@@ -171,7 +144,6 @@ class UIManager {
       this.player.renderMiniPlayer();
     },
 
-    // routes — original method implementation.
     routes: () => {
       const pageMap = {
         home: () => this.homePage.render(),
@@ -221,12 +193,10 @@ class UIManager {
       }, OUT_MS);
     },
 
-    // scrollSection — original method implementation.
     scrollSection: (title, cards) => {
       return `<section data-area="scroll" class="section container"><h2 class="section-header">${title}</h2><div class="scroll-row">${cards.join("")}</div></section>`;
     },
 
-    // albumCard — original method implementation.
     albumCard: (artistId, artistName, albumId, albumName, coverUrl, index = 0) => {
       const album = this.state.getAlbumById(albumId);
       const isFav = albumId && this.favorites.isAlbum(albumId);
@@ -248,7 +218,6 @@ class UIManager {
       `;
     },
 
-    // artistCard — original method implementation.
     artistCard: (artist, index = 0) => {
       const isFav = this.favorites.isArtist(artist.id);
       const albumCount = (artist.albums && artist.albums.length) || artist.albumCount || 0;
@@ -269,7 +238,6 @@ class UIManager {
       `;
     },
 
-    // recentCard — original method implementation.
     recentCard: (song, index = 0) => {
       return `
         <div data-card="album" class="card animate-fadeInUp" style="--w: 140px; --d: ${index * 50}ms">
@@ -282,7 +250,6 @@ class UIManager {
       `;
     },
 
-    // songRow — original method implementation.
     songRow: (song, index, showDuration = true) => {
       const artistId = song.artistId;
       const albumId = song.albumId;
@@ -304,7 +271,6 @@ class UIManager {
       `;
     },
 
-    // artistNameTooltip — original method implementation.
     artistNameTooltip: (artistId, displayText = null) => {
       const artist = this.state.getArtistById(artistId);
       if (!artist) return displayText || "Unknown";
@@ -319,7 +285,6 @@ class UIManager {
       `;
     },
 
-    // showSettingsModal — original method implementation.
     showSettingsModal: () => {
       const popups = window.popups;
       if (!popups) return;
@@ -402,7 +367,6 @@ class UIManager {
       }, 50);
     },
 
-    // showShortcutsHelp — original method implementation.
     showShortcutsHelp: () => {
       const shortcuts = [
         ["Space", "Play / Pause"], ["←", "Previous track"], ["→", "Next track"],
@@ -428,19 +392,16 @@ class UIManager {
 
   // SYNC — operations grouped by responsibility.
   sync = {
-    // updateFullPlayer — original method implementation.
     updateFullPlayer: () => {
       const drawer = document.getElementById("full-player-drawer");
       if (drawer) this.player.softUpdateDrawer(drawer);
       else if (this.state.isDrawerOpen) this.player.renderFullPlayer();
     },
 
-    // refreshArtistContent — original method implementation.
     refreshArtistContent: (artistId, albumId) => {
       return this.navigator.goArtist(artistId, albumId);
     },
 
-    // refreshFavoritesContent — original method implementation.
     refreshFavoritesContent: (tab) => {
       if (this.favTabLoading) return;
       const favContainer = document.getElementById("favorites-content");
@@ -467,7 +428,6 @@ class UIManager {
       }, 200);
     },
 
-    // toggleFavAndReRender — original method implementation.
     toggleFavAndReRender: async (songId) => {
       await window.heartManager?.toggle("song", songId);
     },
@@ -475,7 +435,6 @@ class UIManager {
 
   // UTILS — operations grouped by responsibility.
   utils = {
-    // scrollToTop — original method implementation.
     scrollToTop: (duration = 500) => {
       const startY = window.scrollY;
       const startTime = performance.now();
@@ -488,7 +447,6 @@ class UIManager {
       requestAnimationFrame(step);
     },
 
-    // likeStatus — original method implementation.
     likeStatus: (type, isFavorite, isHovered, tempState) => {
       if (tempState === "error" || tempState === "exclamation") return `<i class="fa-solid fa-heart-circle-exclamation error-icon"></i>`;
       if (tempState === "check" || tempState === "confirm") return `<i class="fa-solid fa-heart-circle-check confirm-icon"></i>`;
@@ -499,7 +457,6 @@ class UIManager {
 
   // PLAYBACK — operations grouped by responsibility.
   playback = {
-    // autoPlayDeepLink — original method implementation.
     autoPlayDeepLink: async () => {
       const songId = this.state.pendingDeepLinkSong;
       if (!songId) return;
@@ -529,7 +486,6 @@ class UIManager {
 
   // LIFECYCLE — operations grouped by responsibility.
   lifecycle = {
-    // init — original method implementation.
     init: () => {
       this.render = this.render.bind(this);
       this.navigate = this.navigate.bind(this);
@@ -802,12 +758,10 @@ class ContentEvents {
 
   // EVENTS: cohesive behavior and related operations.
   events = {
-    // setupHeartButton: original logic preserved.
     setupHeartButton: (btn, type, id) => {
       window.heartManager?.bindAll(btn?.parentElement || document);
     },
 
-    // attachPlaylistEditorEvents: original logic preserved.
     attachPlaylistEditorEvents: (pageKey) => {
       const state = this.ui.state;
       const isCreate = pageKey === "createPlaylist";
@@ -1015,7 +969,6 @@ class ContentEvents {
       }
     },
 
-    // attachContentEvents: original logic preserved.
     attachContentEvents: () => {
       window.heartManager?.prune();
       window.heartManager?.bindAll(document);
@@ -1391,16 +1344,8 @@ class OfflineCache {
     this.init();
   }
 
-
-
-
-
-
-
-
   // CONTROLS: cohesive behavior and related operations.
   controls = {
-    // init: original logic preserved.
     init: () => {
       if (!("serviceWorker" in navigator)) return;
       if (!this.listening) {
@@ -1425,7 +1370,6 @@ class OfflineCache {
       window.addEventListener("sw:ready", () => this.queryStatus());
     },
 
-    // cacheSong: original logic preserved.
     cacheSong: (song) => {
       if (!song?.downloadPath) return;
       if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) {
@@ -1437,7 +1381,6 @@ class OfflineCache {
       this.state.showToast("Caching song for offline…");
     },
 
-    // removeSong: original logic preserved.
     removeSong: (song) => {
       if (!song?.downloadPath) return;
       const absolute = this.normalizeUrl(song);
@@ -1449,7 +1392,6 @@ class OfflineCache {
       this.state.showToast("Offline copy removed");
     },
 
-    // deleteFromCacheDb: original logic preserved.
     deleteFromCacheDb: (url) => {
       try {
         const request = indexedDB.open("mybeats-cache", 1);
@@ -1469,13 +1411,11 @@ class OfflineCache {
 
   // SYNC: cohesive behavior and related operations.
   sync = {
-    // isCached: original logic preserved.
     isCached: (song) => {
       const absolute = this.normalizeUrl(song);
       return this.cachedUrls.has(absolute) || this.cachedUrls.has(song?.downloadPath);
     },
 
-    // queryStatus: original logic preserved.
     queryStatus: () => {
       const send = () => {
         if (navigator.serviceWorker?.controller) {
@@ -1489,7 +1429,6 @@ class OfflineCache {
 
   // VIEWS: cohesive behavior and related operations.
   views = {
-    // badgeRows: original logic preserved.
     badgeRows: () => {
       document.querySelectorAll("[data-song-id]").forEach((row) => {
         const song = this.state.getSongById(row.dataset.songId);
@@ -1512,7 +1451,6 @@ class OfflineCache {
 
   // UTILS: cohesive behavior and related operations.
   utils = {
-    // normalizeUrl: original logic preserved.
     normalizeUrl: (song) => {
       if (!song?.downloadPath) return "";
       try { return new URL(song.downloadPath, window.location.origin).href; }
@@ -1559,29 +1497,12 @@ class Search {
     this._allSongsPromise = null;
   }
 
-
-
-
-
-
-
   escapeText(text) { return Utils.esc(text == null ? "" : String(text)); }
-
-
-
-
-
-
-
-
-
-
 
   attachCategoryCollapse() {}
   attachSearchDropdownEvents() {}
   // CONTROLS: cohesive behavior and related operations.
   controls = {
-    // openSearch: original logic preserved.
     openSearch: () => {
       this.ui.state.isSearchOpen = true;
       this.ui.state.searchQuery = "";
@@ -1598,7 +1519,6 @@ class Search {
       this.bindKeyboard();
     },
 
-    // closeSearch: original logic preserved.
     closeSearch: () => {
       this.ui.state.isSearchOpen = false;
       this.ui.state.searchQuery = "";
@@ -1616,7 +1536,6 @@ class Search {
       this.resetResults();
     },
 
-    // activateItem: original logic preserved.
     activateItem: async (el, forcePlay = false) => {
       if (!el) return;
       const d = el.dataset;
@@ -1656,7 +1575,6 @@ class Search {
 
   // EVENTS: cohesive behavior and related operations.
   events = {
-    // attachResultEvents: original logic preserved.
     attachResultEvents: (container) => {
       if (!container) return;
       if (!container.hasDelegatedResults) {
@@ -1682,7 +1600,6 @@ class Search {
       );
     },
 
-    // bindKeyboard: original logic preserved.
     bindKeyboard: () => {
       if (this.keyboardBound) return;
       const input = document.getElementById("search-input");
@@ -1711,7 +1628,6 @@ class Search {
 
   // VIEWS: cohesive behavior and related operations.
   views = {
-    // renderHero: original logic preserved.
     renderHero: (top, query) => {
       const kindLabel = { song: "Song", artist: "Artist", album: "Album", playlist: "Playlist" };
       let art = "", title = "", sub = "", attrs = "", playBtn = "";
@@ -1761,7 +1677,6 @@ class Search {
       `;
     },
 
-    // songRow: original logic preserved.
     songRow: (song, index, query) => {
       const isFav = this.ui.favorites.isSong(song.id);
       return `
@@ -1776,7 +1691,6 @@ class Search {
       `;
     },
 
-    // albumCard: original logic preserved.
     albumCard: (album, index, query) => {
       return `
         <div class="srCard" data-sr-item data-sr-album="${this.escapeText(album.albumId)}" data-artist-id="${this.escapeText(album.artistId)}" role="button" tabindex="-1" style="--sr-i:${index}">
@@ -1787,7 +1701,6 @@ class Search {
       `;
     },
 
-    // artistCard: original logic preserved.
     artistCard: (artist, index, query) => {
       const albums = artist.albums ? artist.albums.length : 0;
       return `
@@ -1799,7 +1712,6 @@ class Search {
       `;
     },
 
-    // playlistRow: original logic preserved.
     playlistRow: (playlist, index, query) => {
       return `
         <div class="srRow" data-sr-item data-sr-playlist="${this.escapeText(playlist.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
@@ -1810,7 +1722,6 @@ class Search {
       `;
     },
 
-    // renderDropdown: original logic preserved.
     renderDropdown: () => {
       const query = (this.ui.state.searchQuery || "").trim();
       if (!query) return "";
@@ -1849,7 +1760,6 @@ class Search {
 
   // SYNC: cohesive behavior and related operations.
   sync = {
-    // resetResults: original logic preserved.
     resetResults: () => {
       const el = document.getElementById("search-results-container");
       if (el) { el.className = "results hidden"; el.innerHTML = ""; }
@@ -1857,7 +1767,6 @@ class Search {
       this.lastQueue = null;
     },
 
-    // updateDropdown: original logic preserved.
     updateDropdown: async () => {
       if (!this.ui.state.isSearchOpen) return;
       const query = (this.ui.state.searchQuery || "").trim();
@@ -1885,7 +1794,6 @@ class Search {
 
   // UTILS: cohesive behavior and related operations.
   utils = {
-    // getResultsEl: original logic preserved.
     getResultsEl: () => {
       let el = document.getElementById("search-results-container");
       if (!el) {
@@ -1897,7 +1805,6 @@ class Search {
       return el;
     },
 
-    // collectHits: original logic preserved.
     collectHits: (query) => {
       const state = this.ui.state;
       const lower = query.toLowerCase();
@@ -1969,7 +1876,6 @@ class Search {
       };
     },
 
-    // highlightText: original logic preserved.
     highlightText: (text, query) => {
       const escaped = this.escapeText(text);
       const needle = this.escapeText(query.trim());
@@ -2043,7 +1949,6 @@ class ContextMenu {
 
   // CONTROLS: cohesive behavior and related operations.
   controls = {
-    // init: original logic preserved.
     init: () => {
       document.addEventListener("click", () => this.hide());
 
@@ -2059,7 +1964,6 @@ class ContextMenu {
       });
     },
 
-    // show: original logic preserved.
     show: (x, y, data) => {
       this.hide();
 
@@ -2168,7 +2072,6 @@ class ContextMenu {
       });
     },
 
-    // hide: original logic preserved.
     hide: () => {
       if (!this.el) return;
       const el = this.el;
