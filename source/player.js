@@ -727,1147 +727,1346 @@ class PlayerManager {
     this.videoKeyBound = false;
   }
 
-  bindAudioEvents() {
-    if (this.eventsBound) return;
 
-    const ap = this.ui.audioPlayer;
-    if (!ap) return;
-    this.eventsBound = true;
 
-    ap.on("play", () => {
-      this.setPlayingUI(true);
-      this.startProgressLoop();
-    });
 
-    ap.on("pause", () => {
-      this.setPlayingUI(false);
-      this.stopProgressLoop();
-    });
 
-    ap.on("timeupdate", () => this.updateProgressOnly());
-    ap.on("loadedmetadata", () => this.updateProgressOnly());
-    ap.on("durationchange", () => this.updateProgressOnly());
 
-    ap.on("songchange", () => {
-      this.ui.videoController?.onSongChange?.();
-      this.renderMiniPlayer();
-      if (this.ui.state.isDrawerOpen) this.renderFullPlayer();
-      this.updateProgressOnly();
-    });
 
-    ap.on("error", () => {
-      this.applyPlaybackErrorState();
-      this.hideCoverBuffer();
-    });
 
-    ap.on("volumechange", () => this.updateProgressOnly());
 
-    this.setPlayingUI(!!this.ui.state.isPlaying);
-    this.updateProgressOnly();
-    if (this.ui.state.isPlaying) this.startProgressLoop();
-  }
 
-  startProgressLoop() {
-    if (this.rafId) return;
-    const tick = () => {
-      this.updateProgressOnly();
-      this.rafId = requestAnimationFrame(tick);
-    };
-    this.rafId = requestAnimationFrame(tick);
-  }
 
-  stopProgressLoop() {
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
-    this.updateProgressOnly();
-  }
 
-  setPlayingUI(isPlaying) {
-    const label = `<span class="miniToggleLabel">${isPlaying ? "Pause" : "Play"}</span>`;
-    const playSVG = Icons.player.play(22);
-    const pauseSVG = Icons.player.pause(22);
 
-    const miniBtn = document.getElementById("toggle-play-mini");
-    if (miniBtn) miniBtn.innerHTML = (isPlaying ? pauseSVG : playSVG) + label;
 
-    window.appShell?.syncRailPlayer?.();
 
-    const drawerBtn = document.getElementById("play-pause-drawer");
-    if (drawerBtn) {
-      drawerBtn.classList.toggle("playing", isPlaying);
-      drawerBtn.innerHTML = isPlaying ? Icons.player.pause(32) : Icons.player.play(32);
-    }
-  }
 
-  updateProgressOnly() {
-    const state = this.ui.state;
-    const pct = state.duration ? (state.currentTime / state.duration) * 100 : 0;
-    const pctStr = `${pct}%`;
-    const cur = state.formatTime(state.currentTime);
-    const total = state.formatTime(state.duration);
 
-    const miniProgress = document.getElementById("mini-progress");
-    if (miniProgress) miniProgress.style.width = pctStr;
 
-    const progressFill = document.getElementById("progress-fill");
-    if (progressFill) progressFill.style.width = pctStr;
 
-    const curEl = document.getElementById("drawer-current-time");
-    if (curEl) curEl.textContent = cur;
 
-    const totalEl = document.getElementById("total-time");
-    if (totalEl) totalEl.textContent = total;
 
-    window.appShell?.syncRailProgress?.(pctStr, cur, total);
-  }
 
-  showCoverBuffer() {
-    this.coverBufferVisible = true;
-    const cover = document.querySelector("#player-bar-container .mini-cover");
-    if (!cover) return;
-    if (cover.querySelector(".mini-cover-buffer")) return;
 
-    const overlay = document.createElement("div");
-    overlay.className = "mini-cover-buffer";
-    const circle = document.createElement("div");
-    circle.className = "spnr-circle";
-    overlay.appendChild(circle);
-    cover.appendChild(overlay);
-  }
 
-  hideCoverBuffer() {
-    this.coverBufferVisible = false;
-    document
-      .querySelectorAll("#player-bar-container .mini-cover-buffer")
-      .forEach((el) => el.remove());
-  }
 
-  applyPlaybackErrorState() {
-    const state = this.ui.state;
-    const hasError = !!(state.audioError && state.currentSong && state.audioError === state.currentSong.id);
 
-    if (hasError) this.hideCoverBuffer();
 
-    const miniInner = document.querySelector("#player-bar-container .mini-player-inner");
-    if (miniInner) miniInner.classList.toggle("audio-missing", hasError);
 
-    [
-      "toggle-play-mini",
-      "skip-forward-mini",
-      "play-pause-drawer",
-      "prev-btn",
-      "next-btn",
-      "shuffle-btn",
-      "like-btn",
-    ].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (!btn) return;
-      if (hasError) btn.setAttribute("disabled", "");
-      else if (state.currentSong) btn.removeAttribute("disabled");
-    });
-  }
 
-  openDrawer() {
-    this.ui.state.isDrawerOpen = true;
-    document.getElementById("player-drawer-overlay").classList.add("open");
-    this.renderFullPlayer();
-  }
 
-  closeDrawer() {
-    if (this.ui.state.isVideoOpen) this.ui.videoController?.close({ resumeAudio: false });
 
-    this.ui.state.isDrawerOpen = false;
-    this.ui.state.isQueueOpen = false;
-    this.ui.state.isLyricsOpen = false;
 
-    document.getElementById("player-drawer-overlay").classList.remove("open");
 
-    const drawer = document.getElementById("full-player-drawer");
-    if (drawer) {
-      drawer.classList.remove("open");
-      setTimeout(() => drawer.remove(), 500);
-    }
-  }
 
-  renderMiniPlayer() {
-    this.bindAudioEvents();
 
-    const container = document.getElementById("player-bar-container");
-    const state = this.ui.state;
-    const currentSong = state.currentSong;
-    const progress =
-      currentSong && state.duration ? (state.currentTime / state.duration) * 100 : 0;
 
-    const pauseSVG = Icons.player.pause(22);
-    const playSVG = Icons.player.play(22);
-    const skipSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="20" height="20"><path opacity=".4" fill="currentColor" d="M0 72L0 440c0 14.7 8.1 28.2 21 35.2s28.7 6.3 41-1.8l258-169.6 0-95.7-258-169.6c-12.3-8.1-28-8.8-41-1.8S0 57.3 0 72z"/><path fill="currentColor" d="M352 32l0 0c17.7 0 32 14.3 32 32l0 384c0 17.7-14.3 32-32 32l0 0c-17.7 0-32-14.3-32-32l0-384c0-17.7 14.3-32 32-32z"/></svg>`;
+  // EVENTS — operations grouped by responsibility.
+  events = {
+    // bindAudioEvents — original method implementation.
+    bindAudioEvents: () => {
+      if (this.eventsBound) return;
 
-    const defaultCover = Config.DEFAULT_COVER;
-    const artwork = currentSong ? currentSong.coverUrl || defaultCover : defaultCover;
-    const title = currentSong ? currentSong.title : "MyBeats";
-    const artistDisplay = currentSong ? this.ui.artistNameTooltip(currentSong.artistId) : "Music";
-    const isFav = currentSong ? this.ui.favorites.isSong(currentSong.id) : false;
+      const ap = this.ui.audioPlayer;
+      if (!ap) return;
+      this.eventsBound = true;
 
-    container.innerHTML = `
-      <div data-player="mini" class="mini-player">
-        <div class="mini-player-inner" id="open-drawer">
-          <div class="track"><div class="mini-progress" id="mini-progress" style="width: ${progress}%;"></div></div>
-          <div class="bar">
-            <div class="mini-cover cover"><img src="${artwork}" class="mini-cover-img" onerror="this.style.display='none'"></div>
-            <div class="info">
-              <p class="title">${title}</p>
-              <p class="sub">${artistDisplay}</p>
-            </div>
-            <div class="actions">
-              <button id="fav-mini" class="${isFav ? "favorited" : ""}" ${!currentSong ? "disabled" : ""}>${currentSong ? this.ui.likeStatus("song", isFav, false, null) : '<i class="fa-solid fa-heart not-liked-icon"></i>'}</button>
-              <button id="toggle-play-mini" class="toggle" ${!currentSong ? "disabled" : ""}>${currentSong ? (state.isPlaying ? pauseSVG : playSVG) : playSVG}<span class="miniToggleLabel">${state.isPlaying && currentSong ? "Pause" : "Play"}</span></button>
-              <button id="skip-forward-mini" ${!currentSong ? "disabled" : ""}>${skipSVG}</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const openDrawerBtn = document.getElementById("open-drawer");
-    if (openDrawerBtn) openDrawerBtn.onclick = () => this.ui.openPlayerDrawer();
-
-    if (currentSong) {
-      const favBtn = document.getElementById("fav-mini");
-      if (favBtn) {
-        favBtn.dataset.favSong = currentSong.id;
-        window.heartManager?.bindAll(container);
-      }
-
-      const toggleBtn = document.getElementById("toggle-play-mini");
-      if (toggleBtn) {
-        toggleBtn.onclick = (e) => {
-          e.stopPropagation();
-          this.ui.audioPlayer.togglePlay();
-        };
-      }
-
-      const skipBtn = document.getElementById("skip-forward-mini");
-      if (skipBtn) {
-        skipBtn.onclick = (e) => {
-          e.stopPropagation();
-          this.ui.audioPlayer.skipForward();
-        };
-      }
-    }
-
-    this.applyPlaybackErrorState();
-    if (this.coverBufferVisible) this.showCoverBuffer();
-
-    window.appShell?.syncRailPlayer?.();
-  }
-
-  renderFullPlayer() {
-    const oldDrawer = document.getElementById("full-player-drawer");
-    const state = this.ui.state;
-    const song = state.currentSong;
-
-    if (oldDrawer && song) {
-      const oldImg = oldDrawer.querySelector(".album-art");
-      if (oldImg) {
-        const currentSrc = oldImg.getAttribute("src");
-        if (currentSrc === song.coverUrl) {
-          this.softUpdateDrawer(oldDrawer);
-          this.attachFullPlayerEvents();
-          return;
-        }
-      }
-    }
-
-    document.getElementById("full-player-drawer")?.remove();
-
-    const defaultCover = Config.DEFAULT_COVER;
-    const title = song ? song.title : "MyBeats";
-    const artistDisplay = song ? this.ui.artistNameTooltip(song.artistId) : "Music";
-    const artwork = song ? song.coverUrl || defaultCover : defaultCover;
-    const progress = song && state.duration ? (state.currentTime / state.duration) * 100 : 0;
-    const isPlaying = song ? state.isPlaying : false;
-    const isFav = song ? this.ui.favorites.isSong(song.id) : false;
-    const disabledAttr = !song ? 'disabled style="opacity:0.5"' : "";
-    const pauseSVG = Icons.player.pause(32);
-    const playSVG = Icons.player.play(32);
-
-    document.body.insertAdjacentHTML(
-      "beforeend",
-      `
-      <div data-player="full" class="player-drawer open" id="full-player-drawer">
-        <div class="dot-pattern"></div>
-        <div class="drawerUpper">
-          <div class="drawer-header">
-            <button class="header-btn" id="close-drawer">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
-            </button>
-            <button class="header-btn" id="queue-toggle">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            </button>
-          </div>
-          <div class="album-art-wrapper" id="album-wrapper"><img src="${artwork}" alt="${title}" class="album-art"></div>
-          <div class="meta">
-            <h1 class="title">${title}</h1>
-            <p class="sub">${artistDisplay}</p>
-          </div>
-          <canvas id="visualizer"></canvas>
-        </div>
-        <div class="control-panel">
-          <div class="extra-controls">
-            <button class="control-btn" id="share-btn" aria-label="Share" ${disabledAttr}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-            </button>
-            <button class="control-btn" id="video-btn" aria-label="Watch Video" title="Watch Video" ${disabledAttr}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="3"/><polygon points="10,9 16,12 10,15" fill="currentColor" stroke="none"/><path d="M16 10l5-3v10l-5-3"/></svg>
-            </button>
-            <button class="speed-btn" id="speed-btn" ${disabledAttr}>${state.playbackRate}x</button>
-            <button class="control-btn" id="sleep-btn" aria-label="Sleep Timer" ${disabledAttr}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            </button>
-          </div>
-          <div class="progress-container" id="progress-container">
-            <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill" style="width: ${progress}%; background: var(--playerAccent);"></div></div>
-            <div class="time-display">
-              <span id="drawer-current-time">${song ? state.formatTime(state.currentTime) : "0:00"}</span>
-              <span id="total-time">${song ? state.formatTime(state.duration) : "0:00"}</span>
-            </div>
-          </div>
-          <div class="controls">
-            <button class="control-btn ${state.isShuffled ? "active" : ""}" id="shuffle-btn" ${disabledAttr}>${Icons.player.shuffle(22)}</button>
-            <button class="control-btn" id="prev-btn" ${disabledAttr}>
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="28" height="28"><path opacity=".4" fill="currentColor" d="M64 208.1l0 95.7 258 169.6c12.3 8.1 28 8.8 41 1.8s21-20.5 21-35.2l0-368c0-14.7-8.1-28.2-21-35.2s-28.7-6.3-41 1.8L64 208.1z"/><path fill="currentColor" d="M32 32l0 0C14.3 32 0 46.3 0 64L0 448c0 17.7 14.3 32 32 32l0 0c17.7 0 32-14.3 32-32L64 64c0-17.7-14.3-32-32-32z"/></svg>
-            </button>
-            <button class="play-btn ${isPlaying ? "playing" : ""}" id="play-pause-drawer" ${disabledAttr}>${isPlaying ? pauseSVG : playSVG}</button>
-            <button class="control-btn" id="next-btn" ${disabledAttr}>
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="28" height="28"><path opacity=".4" fill="currentColor" d="M0 72L0 440c0 14.7 8.1 28.2 21 35.2s28.7 6.3 41-1.8l258-169.6 0-95.7-258-169.6c-12.3-8.1-28-8.8-41-1.8S0 57.3 0 72z"/><path fill="currentColor" d="M352 32l0 0c17.7 0 32 14.3 32 32l0 384c0 17.7-14.3 32-32 32l0 0c-17.7 0-32-14.3-32-32l0-384c0-17.7 14.3-32 32-32z"/></svg>
-            </button>
-            <button class="control-btn ${isFav ? "favorited" : ""}" id="like-btn" data-song-id="${song?.id || ""}" ${disabledAttr}>${song ? this.ui.likeStatus("song", isFav, false, null) : '<i class="fa-solid fa-heart not-liked-icon"></i>'}</button>
-          </div>
-        </div>
-        <div class="queue-modal ${state.isQueueOpen ? "open" : ""}" id="queue-modal">
-          <div class="drag-handle"></div>
-          <div class="queue-header">
-            <h3 class="title">Up Next</h3>
-            <div class="queue-header-actions">
-              <button class="queue-action-btn" id="queue-save-playlist" title="Save remaining queue as a playlist">Save as Playlist</button>
-              <button class="queue-action-btn" id="queue-clear" title="Clear upcoming songs">Clear</button>
-              <button class="control-btn" id="close-queue">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="queue-list scroll-contain" id="queue-list"></div>
-        </div>
-        <div class="lyrics-overlay ${state.isLyricsOpen ? "visible" : ""}" id="lyrics-overlay">
-          <div class="lyrics-text"><p>Lyrics will appear here</p><p class="hint">Tap anywhere to close</p></div>
-        </div>
-      </div>
-    `
-    );
-
-    this.attachFullPlayerEvents();
-    this.renderQueueList();
-
-    if (song) this.setupVisualizer();
-    else {
-      const canvas = document.getElementById("visualizer");
-      if (canvas) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
-    }
-  }
-
-  softUpdateDrawer(drawer) {
-    const song = this.ui.state.currentSong;
-    if (!song) return;
-
-    const state = this.ui.state;
-    const progress = state.duration ? (state.currentTime / state.duration) * 100 : 0;
-
-    const fill = drawer.querySelector("#progress-fill");
-    if (fill) fill.style.width = `${progress}%`;
-
-    const curTime = drawer.querySelector("#drawer-current-time");
-    const totTime = drawer.querySelector("#total-time");
-    if (curTime) curTime.textContent = state.formatTime(state.currentTime);
-    if (totTime) totTime.textContent = state.formatTime(state.duration);
-
-    const playBtn = drawer.querySelector("#play-pause-drawer");
-    if (playBtn) {
-      playBtn.classList.toggle("playing", state.isPlaying);
-      playBtn.innerHTML = state.isPlaying ? Icons.player.pause(32) : Icons.player.play(32);
-    }
-
-    const shuffleBtn = drawer.querySelector("#shuffle-btn");
-    if (shuffleBtn) shuffleBtn.classList.toggle("active", state.isShuffled);
-
-    const likeBtn = drawer.querySelector("#like-btn");
-    if (likeBtn) {
-      likeBtn.dataset.favSong = song.id;
-      window.heartManager?.bindAll(drawer);
-    }
-
-    this.applyPlaybackErrorState();
-
-    if (this.ui.state.isVideoOpen) {
-      const drawerEl = document.getElementById("full-player-drawer");
-      if (drawerEl) {
-        drawerEl.querySelector("#album-wrapper")?.classList.add("video-mode");
-        this.renderVideoInfo(drawerEl);
-        this.ui.videoController?.remount?.(drawerEl);
-      }
-    }
-  }
-
-  attachFullPlayerEvents() {
-    const song = this.ui.state.currentSong;
-
-    document
-      .getElementById("close-drawer")
-      ?.addEventListener("click", () => this.ui.closePlayerDrawer());
-    document
-      .getElementById("player-drawer-overlay")
-      ?.addEventListener("click", () => this.ui.closePlayerDrawer());
-    document.getElementById("queue-toggle")?.addEventListener("click", () => this.toggleQueue());
-    document.getElementById("close-queue")?.addEventListener("click", () => this.closeQueue());
-    document.getElementById("queue-clear")?.addEventListener("click", () => this.clearQueue());
-    document
-      .getElementById("queue-save-playlist")
-      ?.addEventListener("click", () => this.saveQueueAsPlaylist());
-
-    if (song) {
-      document
-        .getElementById("play-pause-drawer")
-        ?.addEventListener("click", () => this.ui.audioPlayer.togglePlay());
-      document.getElementById("prev-btn")?.addEventListener("click", () => this.ui.audioPlayer.skipBack());
-      document.getElementById("next-btn")?.addEventListener("click", () => this.ui.audioPlayer.skipForward());
-      document
-        .getElementById("shuffle-btn")
-        ?.addEventListener("click", () => this.ui.audioPlayer.toggleShuffle());
-      document.getElementById("share-btn")?.addEventListener("click", () => this.toggleShare());
-      document.getElementById("speed-btn")?.addEventListener("click", () => this.cycleSpeed());
-      document.getElementById("sleep-btn")?.addEventListener("click", () => this.toggleSleepTimer());
-      document
-        .getElementById("album-wrapper")
-        ?.addEventListener("click", () => this.ui.audioPlayer.togglePlay());
-      document.getElementById("lyrics-overlay")?.addEventListener("click", () => this.toggleLyrics());
-
-      document.getElementById("progress-container")?.addEventListener("click", (e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        this.ui.audioPlayer.audio.currentTime =
-          ((e.clientX - rect.left) / rect.width) * this.ui.state.duration;
+      ap.on("play", () => {
+        this.setPlayingUI(true);
+        this.startProgressLoop();
       });
 
-      const likeBtn = document.getElementById("like-btn");
-      if (likeBtn) {
-        likeBtn.dataset.favSong = song.id;
-        window.heartManager?.bindAll(document.getElementById("full-player-drawer") || document);
+      ap.on("pause", () => {
+        this.setPlayingUI(false);
+        this.stopProgressLoop();
+      });
+
+      ap.on("timeupdate", () => this.updateProgressOnly());
+      ap.on("loadedmetadata", () => this.updateProgressOnly());
+      ap.on("durationchange", () => this.updateProgressOnly());
+
+      ap.on("songchange", () => {
+        this.ui.videoController?.onSongChange?.();
+        this.renderMiniPlayer();
+        if (this.ui.state.isDrawerOpen) this.renderFullPlayer();
+        this.updateProgressOnly();
+      });
+
+      ap.on("error", () => {
+        this.applyPlaybackErrorState();
+        this.hideCoverBuffer();
+      });
+
+      ap.on("volumechange", () => this.updateProgressOnly());
+
+      this.setPlayingUI(!!this.ui.state.isPlaying);
+      this.updateProgressOnly();
+      if (this.ui.state.isPlaying) this.startProgressLoop();
+    },
+
+    // attachFullPlayerEvents — original method implementation.
+    attachFullPlayerEvents: () => {
+      const song = this.ui.state.currentSong;
+
+      document
+        .getElementById("close-drawer")
+        ?.addEventListener("click", () => this.ui.closePlayerDrawer());
+      document
+        .getElementById("player-drawer-overlay")
+        ?.addEventListener("click", () => this.ui.closePlayerDrawer());
+      document.getElementById("queue-toggle")?.addEventListener("click", () => this.toggleQueue());
+      document.getElementById("close-queue")?.addEventListener("click", () => this.closeQueue());
+      document.getElementById("queue-clear")?.addEventListener("click", () => this.clearQueue());
+      document
+        .getElementById("queue-save-playlist")
+        ?.addEventListener("click", () => this.saveQueueAsPlaylist());
+
+      if (song) {
+        document
+          .getElementById("play-pause-drawer")
+          ?.addEventListener("click", () => this.ui.audioPlayer.togglePlay());
+        document.getElementById("prev-btn")?.addEventListener("click", () => this.ui.audioPlayer.skipBack());
+        document.getElementById("next-btn")?.addEventListener("click", () => this.ui.audioPlayer.skipForward());
+        document
+          .getElementById("shuffle-btn")
+          ?.addEventListener("click", () => this.ui.audioPlayer.toggleShuffle());
+        document.getElementById("share-btn")?.addEventListener("click", () => this.toggleShare());
+        document.getElementById("speed-btn")?.addEventListener("click", () => this.cycleSpeed());
+        document.getElementById("sleep-btn")?.addEventListener("click", () => this.toggleSleepTimer());
+        document
+          .getElementById("album-wrapper")
+          ?.addEventListener("click", () => this.ui.audioPlayer.togglePlay());
+        document.getElementById("lyrics-overlay")?.addEventListener("click", () => this.toggleLyrics());
+
+        document.getElementById("progress-container")?.addEventListener("click", (e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          this.ui.audioPlayer.audio.currentTime =
+            ((e.clientX - rect.left) / rect.width) * this.ui.state.duration;
+        });
+
+        const likeBtn = document.getElementById("like-btn");
+        if (likeBtn) {
+          likeBtn.dataset.favSong = song.id;
+          window.heartManager?.bindAll(document.getElementById("full-player-drawer") || document);
+        }
+
+        const drawer = document.getElementById("full-player-drawer");
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchStartTime = 0;
+
+        drawer.addEventListener(
+          "touchstart",
+          (e) => {
+            const t = e.changedTouches[0];
+            touchStartX = t.screenX;
+            touchStartY = t.screenY;
+            touchStartTime = performance.now();
+          },
+          { passive: true }
+        );
+
+        drawer.addEventListener(
+          "touchend",
+          (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.screenX - touchStartX;
+            const dy = t.screenY - touchStartY;
+            const dt = performance.now() - touchStartTime;
+            const absDx = Math.abs(dx);
+            const absDy = Math.abs(dy);
+
+            if (absDx > absDy && absDx > 50) {
+              const velocity = absDx / dt;
+              if (velocity > 0.4 || absDx > 120) {
+                dx > 0 ? this.ui.audioPlayer.skipBack() : this.ui.audioPlayer.skipForward();
+              }
+              return;
+            }
+
+            if (dy < -80 && absDy > absDx) {
+              this.openQueue();
+              return;
+            }
+
+            if (dy > 80 && absDy > absDx && touchStartY < drawer.getBoundingClientRect().top + 120) {
+              this.ui.closePlayerDrawer();
+            }
+          },
+          { passive: true }
+        );
+
+        this.attachVideoControls();
       }
+
+      this.ui.contentEvents.attachHeartEvents();
+      this.applyPlaybackErrorState();
+      this.updateSleepBadge();
+    },
+
+    // attachVideoControls — original method implementation.
+    attachVideoControls: () => {
+      const drawer = document.getElementById("full-player-drawer");
+      if (!drawer) return;
+
+      const btn = drawer.querySelector("#video-btn");
+      if (btn && !btn.videoBound) {
+        btn.videoBound = true;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          this.ui.videoController?.toggle();
+        });
+      }
+
+      const wrapper = drawer.querySelector("#album-wrapper");
+      if (wrapper && !wrapper.videoLongPressBound) {
+        wrapper.videoLongPressBound = true;
+
+        let pressTimer = null;
+        let longPressFired = false;
+
+        const start = (e) => {
+          if (this.ui.state.isVideoOpen) return;
+          if (e.button != null && e.button !== 0) return;
+          longPressFired = false;
+          pressTimer = setTimeout(() => {
+            longPressFired = true;
+            if (navigator.vibrate) {
+              try {
+                navigator.vibrate(15);
+              } catch {}
+            }
+            this.ui.videoController?.toggle();
+          }, 550);
+        };
+
+        const cancel = () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        };
+
+        wrapper.addEventListener("pointerdown", start, { passive: true });
+        wrapper.addEventListener("pointerup", cancel);
+        wrapper.addEventListener("pointercancel", cancel);
+        wrapper.addEventListener("pointerleave", cancel);
+
+        wrapper.addEventListener(
+          "click",
+          (e) => {
+            if (longPressFired) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+              longPressFired = false;
+            }
+          },
+          true
+        );
+      }
+
+      if (!this.videoKeyBound) {
+        this.videoKeyBound = true;
+        this.onVideoKey = (e) => {
+          const tag = ((e.target && e.target.tagName) || "").toUpperCase();
+          if (tag === "INPUT" || tag === "TEXTAREA" || (e.target && e.target.isContentEditable)) return;
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+          if (e.code === "KeyV" && this.ui.state.isDrawerOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.ui.videoController?.toggle();
+            return;
+          }
+
+          if (e.code === "Space" && this.ui.state.isVideoOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.ui.videoController?.toggleVideoPlayback();
+          }
+        };
+        window.addEventListener("keydown", this.onVideoKey, true);
+      }
+
+      const host = drawer.querySelector(".yt-player-host");
+      if (host && !host.videoSwipeBound) {
+        host.videoSwipeBound = true;
+
+        let sx = 0;
+        let sy = 0;
+        let st = 0;
+
+        host.addEventListener(
+          "touchstart",
+          (e) => {
+            const t = e.changedTouches[0];
+            sx = t.screenX;
+            sy = t.screenY;
+            st = performance.now();
+          },
+          { passive: true }
+        );
+
+        host.addEventListener(
+          "touchend",
+          (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.screenX - sx;
+            const dy = t.screenY - sy;
+            const dt = performance.now() - st;
+
+            if (dy > 90 && Math.abs(dy) > Math.abs(dx) && dy / Math.max(dt, 1) > 0.35) {
+              e.stopPropagation();
+              e.preventDefault();
+              this.ui.videoController?.close();
+            }
+          },
+          { passive: true }
+        );
+      }
+
+      this.renderVideoInfo(drawer);
+      this.ui.videoController?.updateDrawerUI?.();
+    },
+  };
+
+  // CONTROLS — operations grouped by responsibility.
+  controls = {
+    // openDrawer — original method implementation.
+    openDrawer: () => {
+      this.ui.state.isDrawerOpen = true;
+      document.getElementById("player-drawer-overlay").classList.add("open");
+      this.renderFullPlayer();
+    },
+
+    // closeDrawer — original method implementation.
+    closeDrawer: () => {
+      if (this.ui.state.isVideoOpen) this.ui.videoController?.close({ resumeAudio: false });
+
+      this.ui.state.isDrawerOpen = false;
+      this.ui.state.isQueueOpen = false;
+      this.ui.state.isLyricsOpen = false;
+
+      document.getElementById("player-drawer-overlay").classList.remove("open");
 
       const drawer = document.getElementById("full-player-drawer");
-      let touchStartX = 0;
-      let touchStartY = 0;
-      let touchStartTime = 0;
+      if (drawer) {
+        drawer.classList.remove("open");
+        setTimeout(() => drawer.remove(), 500);
+      }
+    },
 
-      drawer.addEventListener(
-        "touchstart",
-        (e) => {
-          const t = e.changedTouches[0];
-          touchStartX = t.screenX;
-          touchStartY = t.screenY;
-          touchStartTime = performance.now();
-        },
-        { passive: true }
-      );
+    // toggleQueue — original method implementation.
+    toggleQueue: () => {
+      this.ui.state.isQueueOpen = !this.ui.state.isQueueOpen;
+      document.getElementById("queue-modal")?.classList.toggle("open", this.ui.state.isQueueOpen);
+      if (this.ui.state.isQueueOpen) this.renderQueueList();
+    },
 
-      drawer.addEventListener(
-        "touchend",
-        (e) => {
-          const t = e.changedTouches[0];
-          const dx = t.screenX - touchStartX;
-          const dy = t.screenY - touchStartY;
-          const dt = performance.now() - touchStartTime;
-          const absDx = Math.abs(dx);
-          const absDy = Math.abs(dy);
+    // openQueue — original method implementation.
+    openQueue: () => {
+      if (this.ui.state.isQueueOpen) return;
+      this.ui.state.isQueueOpen = true;
+      document.getElementById("queue-modal")?.classList.add("open");
+      this.renderQueueList();
+    },
 
-          if (absDx > absDy && absDx > 50) {
-            const velocity = absDx / dt;
-            if (velocity > 0.4 || absDx > 120) {
-              dx > 0 ? this.ui.audioPlayer.skipBack() : this.ui.audioPlayer.skipForward();
-            }
-            return;
-          }
+    // closeQueue — original method implementation.
+    closeQueue: () => {
+      this.ui.state.isQueueOpen = false;
+      document.getElementById("queue-modal")?.classList.remove("open");
+    },
 
-          if (dy < -80 && absDy > absDx) {
-            this.openQueue();
-            return;
-          }
+    // toggleLyrics — original method implementation.
+    toggleLyrics: () => {
+      this.ui.state.isLyricsOpen = !this.ui.state.isLyricsOpen;
+      document
+        .getElementById("lyrics-overlay")
+        ?.classList.toggle("visible", this.ui.state.isLyricsOpen);
+    },
 
-          if (dy > 80 && absDy > absDx && touchStartY < drawer.getBoundingClientRect().top + 120) {
-            this.ui.closePlayerDrawer();
-          }
-        },
-        { passive: true }
-      );
+    // toggleShare — original method implementation.
+    toggleShare: () => {
+      const song = this.ui.state.currentSong;
+      if (!song) return;
 
-      this.attachVideoControls();
-    }
+      const url = `${window.location.origin}/artist/${song.artistId}/album/${song.albumId}?song=${song.id}`;
+      if (navigator.share) {
+        navigator
+          .share({ title: song.title, text: `Listen to ${song.title} by ${song.artist}`, url })
+          .catch(() => {});
+      } else {
+        navigator.clipboard
+          ?.writeText(url)
+          .then(() => this.ui.state.showToast("Link copied to clipboard"));
+      }
+    },
 
-    this.ui.contentEvents.attachHeartEvents();
-    this.applyPlaybackErrorState();
-    this.updateSleepBadge();
-  }
+    // cycleSpeed — original method implementation.
+    cycleSpeed: () => {
+      const speeds = [0.5, 1, 1.5, 2];
+      const idx = (speeds.indexOf(this.ui.state.playbackRate) + 1) % speeds.length;
+      this.ui.state.playbackRate = speeds[idx];
+      this.ui.audioPlayer.audio.playbackRate = this.ui.state.playbackRate;
 
-  attachVideoControls() {
-    const drawer = document.getElementById("full-player-drawer");
-    if (!drawer) return;
+      const btn = document.getElementById("speed-btn");
+      if (btn) {
+        btn.textContent = this.ui.state.playbackRate + "x";
+        btn.classList.toggle("active", this.ui.state.playbackRate !== 1);
+      }
+    },
 
-    const btn = drawer.querySelector("#video-btn");
-    if (btn && !btn.videoBound) {
-      btn.videoBound = true;
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        this.ui.videoController?.toggle();
+    // toggleSleepTimer — original method implementation.
+    toggleSleepTimer: () => {
+      this.openSleepMenu();
+    },
+
+    // openSleepMenu — original method implementation.
+    openSleepMenu: () => {
+      const state = this.ui.state;
+      const minutes = [5, 15, 30, 45, 60];
+      const activeMin = state.sleepTimerEndsAt
+        ? Math.round((state.sleepTimerEndsAt - Date.now()) / 60000)
+        : null;
+
+      state.modalOpen(`
+        <div data-modal="sleep" class="sleep-menu">
+          <div class="head"><h2 class="title">Sleep Timer</h2>
+            <button onclick="window.closeModal()" class="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          </div>
+          <div data-list="options" class="sleep-options">
+            ${minutes
+              .map(
+                (m) =>
+                  `<button class="sleep-option ${activeMin === m ? "active" : ""}" data-sleep-min="${m}"><span class="sleep-option-label">${m} minutes</span></button>`
+              )
+              .join("")}
+            <button class="sleep-option ${state.sleepTimerTrackEnd ? "active" : ""}" data-sleep-track="1"><span class="sleep-option-label">End of current track</span></button>
+            <button class="sleep-option sleep-option-off" data-sleep-off="1"><span class="sleep-option-label">Off</span></button>
+          </div>
+        </div>
+      `);
+
+      document
+        .querySelectorAll("#modal [data-sleep-min]")
+        .forEach((btn) =>
+          btn.addEventListener("click", () => this.setSleepTimer(parseInt(btn.dataset.sleepMin, 10)))
+        );
+
+      document
+        .querySelector("#modal [data-sleep-track]")
+        ?.addEventListener("click", () => this.setSleepTrackEnd());
+
+      document.querySelector("#modal [data-sleep-off]")?.addEventListener("click", () => {
+        this.clearSleepTimer();
+        state.modalClose();
       });
-    }
+    },
 
-    const wrapper = drawer.querySelector("#album-wrapper");
-    if (wrapper && !wrapper.videoLongPressBound) {
-      wrapper.videoLongPressBound = true;
+    // setSleepTimer — original method implementation.
+    setSleepTimer: (minutes) => {
+      const state = this.ui.state;
+      this.clearSleepTimer({ silent: true });
 
-      let pressTimer = null;
-      let longPressFired = false;
+      state.sleepTimerEndsAt = Date.now() + minutes * 60 * 1000;
+      state.sleepTimerId = setTimeout(() => this.fireSleepTimer(), minutes * 60 * 1000);
 
-      const start = (e) => {
-        if (this.ui.state.isVideoOpen) return;
-        if (e.button != null && e.button !== 0) return;
-        longPressFired = false;
-        pressTimer = setTimeout(() => {
-          longPressFired = true;
-          if (navigator.vibrate) {
-            try {
-              navigator.vibrate(15);
-            } catch {}
-          }
-          this.ui.videoController?.toggle();
-        }, 550);
-      };
+      document.getElementById("sleep-btn")?.classList.add("active");
+      this.startSleepBadge();
+      state.modalClose();
+      state.showToast(`Sleep timer: ${minutes} min`);
+    },
 
-      const cancel = () => {
-        if (pressTimer) {
-          clearTimeout(pressTimer);
-          pressTimer = null;
-        }
-      };
+    // setSleepTrackEnd — original method implementation.
+    setSleepTrackEnd: () => {
+      const state = this.ui.state;
+      this.clearSleepTimer({ silent: true });
 
-      wrapper.addEventListener("pointerdown", start, { passive: true });
-      wrapper.addEventListener("pointerup", cancel);
-      wrapper.addEventListener("pointercancel", cancel);
-      wrapper.addEventListener("pointerleave", cancel);
+      state.sleepTimerTrackEnd = true;
+      document.getElementById("sleep-btn")?.classList.add("active");
+      this.updateSleepBadge();
+      state.modalClose();
+      state.showToast("Sleep timer: stops after the current track");
+    },
 
-      wrapper.addEventListener(
-        "click",
-        (e) => {
-          if (longPressFired) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-            longPressFired = false;
-          }
-        },
-        true
-      );
-    }
+    // clearSleepTimer — original method implementation.
+    clearSleepTimer: ({ silent = false } = {}) => {
+      const state = this.ui.state;
 
-    if (!this.videoKeyBound) {
-      this.videoKeyBound = true;
-      this.onVideoKey = (e) => {
-        const tag = ((e.target && e.target.tagName) || "").toUpperCase();
-        if (tag === "INPUT" || tag === "TEXTAREA" || (e.target && e.target.isContentEditable)) return;
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (state.sleepTimerId) clearTimeout(state.sleepTimerId);
+      state.sleepTimerId = null;
+      state.sleepTimerEndsAt = null;
+      state.sleepTimerTrackEnd = false;
 
-        if (e.code === "KeyV" && this.ui.state.isDrawerOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          this.ui.videoController?.toggle();
-          return;
-        }
+      if (this.sleepBadgeTimer) {
+        clearInterval(this.sleepBadgeTimer);
+        this.sleepBadgeTimer = null;
+      }
 
-        if (e.code === "Space" && this.ui.state.isVideoOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          this.ui.videoController?.toggleVideoPlayback();
-        }
-      };
-      window.addEventListener("keydown", this.onVideoKey, true);
-    }
+      document.getElementById("sleep-btn")?.classList.remove("active");
+      this.updateSleepBadge();
 
-    const host = drawer.querySelector(".yt-player-host");
-    if (host && !host.videoSwipeBound) {
-      host.videoSwipeBound = true;
+      if (!silent) state.showToast("Sleep timer off");
+    },
 
-      let sx = 0;
-      let sy = 0;
-      let st = 0;
+    // fireSleepTimer — original method implementation.
+    fireSleepTimer: () => {
+      const state = this.ui.state;
+      state.sleepTimerId = null;
+      state.sleepTimerEndsAt = null;
 
-      host.addEventListener(
-        "touchstart",
-        (e) => {
-          const t = e.changedTouches[0];
-          sx = t.screenX;
-          sy = t.screenY;
-          st = performance.now();
-        },
-        { passive: true }
-      );
+      if (state.isPlaying) this.ui.audioPlayer.togglePlay();
 
-      host.addEventListener(
-        "touchend",
-        (e) => {
-          const t = e.changedTouches[0];
-          const dx = t.screenX - sx;
-          const dy = t.screenY - sy;
-          const dt = performance.now() - st;
+      this.clearSleepTimer({ silent: true });
+      state.showToast("Sleep timer ended");
+    },
 
-          if (dy > 90 && Math.abs(dy) > Math.abs(dx) && dy / Math.max(dt, 1) > 0.35) {
-            e.stopPropagation();
-            e.preventDefault();
-            this.ui.videoController?.close();
-          }
-        },
-        { passive: true }
-      );
-    }
+    // startSleepBadge — original method implementation.
+    startSleepBadge: () => {
+      if (this.sleepBadgeTimer) clearInterval(this.sleepBadgeTimer);
+      this.updateSleepBadge();
+      this.sleepBadgeTimer = setInterval(() => this.updateSleepBadge(), 1000);
+    },
 
-    this.renderVideoInfo(drawer);
-    this.ui.videoController?.updateDrawerUI?.();
-  }
+    // updateSleepBadge — original method implementation.
+    updateSleepBadge: () => {
+      const btn = document.getElementById("sleep-btn");
+      if (!btn) return;
 
-  renderVideoInfo(drawer) {
-    const info = this.ui.state.videoInfo;
+      const state = this.ui.state;
+      let badge = btn.querySelector(".sleep-badge");
+      const remaining = state.sleepTimerEndsAt
+        ? Math.max(0, state.sleepTimerEndsAt - Date.now())
+        : null;
 
-    let bar = drawer.querySelector(".video-info-bar");
-    if (!info || !this.ui.state.isVideoOpen) {
-      if (bar) bar.remove();
-      return;
-    }
+      if (remaining == null && !state.sleepTimerTrackEnd) {
+        badge?.remove();
+        return;
+      }
 
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.className = "video-info-bar";
-      const wrapper = drawer.querySelector("#album-wrapper");
-      if (!wrapper || !wrapper.parentNode) return;
-      wrapper.parentNode.insertBefore(bar, wrapper.nextSibling);
-    }
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "sleep-badge";
+        btn.appendChild(badge);
+      }
 
-    const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(info.videoId)}`;
+      badge.textContent = state.sleepTimerTrackEnd
+        ? "track"
+        : Utils.fmtTime(Math.ceil(remaining / 1000));
+    },
+  };
 
-    bar.innerHTML = `
-      <div class="video-info-text">
-        <span class="video-info-label">Now Playing Video</span>
-        <span class="video-info-title">${Utils.esc(info.title || "")}</span>
-        <span class="video-info-channel">${Utils.esc(info.channel || "")}</span>
-      </div>
-      <div class="video-info-actions">
-        <button type="button" class="video-info-btn" data-video-back title="Back to audio">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-          <span>Audio</span>
-        </button>
-        <a class="video-info-btn" href="${videoUrl}" target="_blank"
-           rel="noopener noreferrer" title="Open on YouTube">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-            <polyline points="15 3 21 3 21 9"/>
-            <line x1="10" y1="14" x2="21" y2="3"/>
-          </svg>
-          <span>YouTube</span>
-        </a>
-      </div>
-    `;
+  // RENDER — operations grouped by responsibility.
+  render = {
+    // renderMiniPlayer — original method implementation.
+    renderMiniPlayer: () => {
+      this.bindAudioEvents();
 
-    bar.querySelector("[data-video-back]")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      this.ui.videoController?.close();
-    });
-  }
+      const container = document.getElementById("player-bar-container");
+      const state = this.ui.state;
+      const currentSong = state.currentSong;
+      const progress =
+        currentSong && state.duration ? (state.currentTime / state.duration) * 100 : 0;
 
-  renderQueueList() {
-    const list = document.getElementById("queue-list");
-    if (!list) return;
+      const pauseSVG = Icons.player.pause(22);
+      const playSVG = Icons.player.play(22);
+      const skipSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="20" height="20"><path opacity=".4" fill="currentColor" d="M0 72L0 440c0 14.7 8.1 28.2 21 35.2s28.7 6.3 41-1.8l258-169.6 0-95.7-258-169.6c-12.3-8.1-28-8.8-41-1.8S0 57.3 0 72z"/><path fill="currentColor" d="M352 32l0 0c17.7 0 32 14.3 32 32l0 384c0 17.7-14.3 32-32 32l0 0c-17.7 0-32-14.3-32-32l0-384c0-17.7 14.3-32 32-32z"/></svg>`;
 
-    const state = this.ui.state;
-    list.innerHTML = "";
+      const defaultCover = Config.DEFAULT_COVER;
+      const artwork = currentSong ? currentSong.coverUrl || defaultCover : defaultCover;
+      const title = currentSong ? currentSong.title : "MyBeats";
+      const artistDisplay = currentSong ? this.ui.artistNameTooltip(currentSong.artistId) : "Music";
+      const isFav = currentSong ? this.ui.favorites.isSong(currentSong.id) : false;
 
-    if (!state.queue.length) {
-      list.innerHTML = '<div class="empty">Queue is empty</div>';
-      return;
-    }
-
-    state.queue.forEach((song, idx) => {
-      const item = document.createElement("div");
-      item.className = `queue-item ${idx === state.queueIndex ? "active" : ""}`;
-      item.draggable = true;
-      item.dataset.queueIdx = idx;
-
-      item.onclick = (e) => {
-        if (e.target.closest(".queue-item-remove") || e.target.closest(".queue-drag-handle")) return;
-        this.ui.audioPlayer.playSong(song, state.queue, true, "queue");
-        this.closeQueue();
-      };
-
-      const indicator =
-        idx === state.queueIndex
-          ? `<div class="now-playing-indicator"><div class="bar-anim"></div><div class="bar-anim"></div><div class="bar-anim"></div></div>`
-          : `<span class="num">${idx + 1}</span>`;
-
-      const cover = song.coverUrl || Config.DEFAULT_COVER;
-
-      item.innerHTML = `
-        <span class="queue-drag-handle" title="Drag to reorder">${Icons.general.dragHandle(14)}</span>
-        <img src="${cover}" class="queue-item-thumb">
-        <div class="queue-item-info"><div class="queue-item-title">${song.title}</div><div class="queue-item-artist">${song.artist}</div></div>
-        ${indicator}
-        <button class="queue-item-remove" title="Remove from queue">${Icons.general.close(12)}</button>
+      container.innerHTML = `
+        <div data-player="mini" class="mini-player">
+          <div class="mini-player-inner" id="open-drawer">
+            <div class="track"><div class="mini-progress" id="mini-progress" style="width: ${progress}%;"></div></div>
+            <div class="bar">
+              <div class="mini-cover cover"><img src="${artwork}" class="mini-cover-img" onerror="this.style.display='none'"></div>
+              <div class="info">
+                <p class="title">${title}</p>
+                <p class="sub">${artistDisplay}</p>
+              </div>
+              <div class="actions">
+                <button id="fav-mini" class="${isFav ? "favorited" : ""}" ${!currentSong ? "disabled" : ""}>${currentSong ? this.ui.likeStatus("song", isFav, false, null) : '<i class="fa-solid fa-heart not-liked-icon"></i>'}</button>
+                <button id="toggle-play-mini" class="toggle" ${!currentSong ? "disabled" : ""}>${currentSong ? (state.isPlaying ? pauseSVG : playSVG) : playSVG}<span class="miniToggleLabel">${state.isPlaying && currentSong ? "Pause" : "Play"}</span></button>
+                <button id="skip-forward-mini" ${!currentSong ? "disabled" : ""}>${skipSVG}</button>
+              </div>
+            </div>
+          </div>
+        </div>
       `;
 
-      item.querySelector(".queue-item-remove").addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.removeQueueItem(idx);
-      });
+      const openDrawerBtn = document.getElementById("open-drawer");
+      if (openDrawerBtn) openDrawerBtn.onclick = () => this.ui.openPlayerDrawer();
 
-      item.addEventListener("dragstart", (e) => {
-        this.dragQueueIdx = idx;
-        item.classList.add("dragging");
-        e.dataTransfer.effectAllowed = "move";
-        try {
-          e.dataTransfer.setData("text/plain", String(idx));
-        } catch (err) {}
-      });
-
-      item.addEventListener("dragend", () => {
-        item.classList.remove("dragging");
-        this.dragQueueIdx = null;
-      });
-
-      item.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-      });
-
-      item.addEventListener("drop", (e) => {
-        e.preventDefault();
-        let from = this.dragQueueIdx;
-        if (from == null) {
-          const parsed = parseInt(e.dataTransfer.getData("text/plain"), 10);
-          from = Number.isInteger(parsed) ? parsed : null;
+      if (currentSong) {
+        const favBtn = document.getElementById("fav-mini");
+        if (favBtn) {
+          favBtn.dataset.favSong = currentSong.id;
+          window.heartManager?.bindAll(container);
         }
-        if (from != null && from !== idx) this.moveQueueItem(from, idx);
-      });
 
-      list.appendChild(item);
-    });
-  }
+        const toggleBtn = document.getElementById("toggle-play-mini");
+        if (toggleBtn) {
+          toggleBtn.onclick = (e) => {
+            e.stopPropagation();
+            this.ui.audioPlayer.togglePlay();
+          };
+        }
 
-  moveQueueItem(from, to) {
-    const state = this.ui.state;
-    if (from < 0 || from >= state.queue.length || to < 0 || to >= state.queue.length) return;
+        const skipBtn = document.getElementById("skip-forward-mini");
+        if (skipBtn) {
+          skipBtn.onclick = (e) => {
+            e.stopPropagation();
+            this.ui.audioPlayer.skipForward();
+          };
+        }
+      }
 
-    const [moved] = state.queue.splice(from, 1);
-    state.queue.splice(to, 0, moved);
+      this.applyPlaybackErrorState();
+      if (this.coverBufferVisible) this.showCoverBuffer();
 
-    if (state.queueIndex === from) state.queueIndex = to;
-    else if (from < state.queueIndex && to >= state.queueIndex) state.queueIndex--;
-    else if (from > state.queueIndex && to <= state.queueIndex) state.queueIndex++;
+      window.appShell?.syncRailPlayer?.();
+    },
 
-    this.renderQueueList();
-  }
+    // renderFullPlayer — original method implementation.
+    renderFullPlayer: () => {
+      const oldDrawer = document.getElementById("full-player-drawer");
+      const state = this.ui.state;
+      const song = state.currentSong;
 
-  removeQueueItem(idx) {
-    const state = this.ui.state;
-    if (idx < 0 || idx >= state.queue.length) return;
+      if (oldDrawer && song) {
+        const oldImg = oldDrawer.querySelector(".album-art");
+        if (oldImg) {
+          const currentSrc = oldImg.getAttribute("src");
+          if (currentSrc === song.coverUrl) {
+            this.softUpdateDrawer(oldDrawer);
+            this.attachFullPlayerEvents();
+            return;
+          }
+        }
+      }
 
-    const wasCurrent = idx === state.queueIndex;
-    state.queue.splice(idx, 1);
+      document.getElementById("full-player-drawer")?.remove();
 
-    if (wasCurrent) state.queueIndex = idx - 1;
-    else if (idx < state.queueIndex) state.queueIndex--;
+      const defaultCover = Config.DEFAULT_COVER;
+      const title = song ? song.title : "MyBeats";
+      const artistDisplay = song ? this.ui.artistNameTooltip(song.artistId) : "Music";
+      const artwork = song ? song.coverUrl || defaultCover : defaultCover;
+      const progress = song && state.duration ? (state.currentTime / state.duration) * 100 : 0;
+      const isPlaying = song ? state.isPlaying : false;
+      const isFav = song ? this.ui.favorites.isSong(song.id) : false;
+      const disabledAttr = !song ? 'disabled style="opacity:0.5"' : "";
+      const pauseSVG = Icons.player.pause(32);
+      const playSVG = Icons.player.play(32);
 
-    this.renderQueueList();
-    state.showToast("Removed from queue");
-  }
-
-  clearQueue() {
-    const state = this.ui.state;
-    const current = state.queue[state.queueIndex] || state.currentSong;
-    state.queue = current ? [current] : [];
-    state.queueIndex = current ? 0 : -1;
-    this.renderQueueList();
-    state.showToast("Queue cleared");
-  }
-
-  saveQueueAsPlaylist() {
-    const state = this.ui.state;
-    const remaining = state.queue.slice(Math.max(0, state.queueIndex + 1));
-
-    if (!remaining.length) {
-      state.showToast("No upcoming songs to save");
-      return;
-    }
-
-    state.modalOpen(`
-      <div data-modal="save-queue" class="saveQueue">
-        <div class="head"><h2 class="title">Save Queue as Playlist</h2>
-          <button onclick="window.closeModal()" class="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `
+        <div data-player="full" class="player-drawer open" id="full-player-drawer">
+          <div class="dot-pattern"></div>
+          <div class="drawerUpper">
+            <div class="drawer-header">
+              <button class="header-btn" id="close-drawer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </button>
+              <button class="header-btn" id="queue-toggle">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="album-art-wrapper" id="album-wrapper"><img src="${artwork}" alt="${title}" class="album-art"></div>
+            <div class="meta">
+              <h1 class="title">${title}</h1>
+              <p class="sub">${artistDisplay}</p>
+            </div>
+            <canvas id="visualizer"></canvas>
+          </div>
+          <div class="control-panel">
+            <div class="extra-controls">
+              <button class="control-btn" id="share-btn" aria-label="Share" ${disabledAttr}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              </button>
+              <button class="control-btn" id="video-btn" aria-label="Watch Video" title="Watch Video" ${disabledAttr}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="3"/><polygon points="10,9 16,12 10,15" fill="currentColor" stroke="none"/><path d="M16 10l5-3v10l-5-3"/></svg>
+              </button>
+              <button class="speed-btn" id="speed-btn" ${disabledAttr}>${state.playbackRate}x</button>
+              <button class="control-btn" id="sleep-btn" aria-label="Sleep Timer" ${disabledAttr}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </button>
+            </div>
+            <div class="progress-container" id="progress-container">
+              <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill" style="width: ${progress}%; background: var(--playerAccent);"></div></div>
+              <div class="time-display">
+                <span id="drawer-current-time">${song ? state.formatTime(state.currentTime) : "0:00"}</span>
+                <span id="total-time">${song ? state.formatTime(state.duration) : "0:00"}</span>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="control-btn ${state.isShuffled ? "active" : ""}" id="shuffle-btn" ${disabledAttr}>${Icons.player.shuffle(22)}</button>
+              <button class="control-btn" id="prev-btn" ${disabledAttr}>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="28" height="28"><path opacity=".4" fill="currentColor" d="M64 208.1l0 95.7 258 169.6c12.3 8.1 28 8.8 41 1.8s21-20.5 21-35.2l0-368c0-14.7-8.1-28.2-21-35.2s-28.7-6.3-41 1.8L64 208.1z"/><path fill="currentColor" d="M32 32l0 0C14.3 32 0 46.3 0 64L0 448c0 17.7 14.3 32 32 32l0 0c17.7 0 32-14.3 32-32L64 64c0-17.7-14.3-32-32-32z"/></svg>
+              </button>
+              <button class="play-btn ${isPlaying ? "playing" : ""}" id="play-pause-drawer" ${disabledAttr}>${isPlaying ? pauseSVG : playSVG}</button>
+              <button class="control-btn" id="next-btn" ${disabledAttr}>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" width="28" height="28"><path opacity=".4" fill="currentColor" d="M0 72L0 440c0 14.7 8.1 28.2 21 35.2s28.7 6.3 41-1.8l258-169.6 0-95.7-258-169.6c-12.3-8.1-28-8.8-41-1.8S0 57.3 0 72z"/><path fill="currentColor" d="M352 32l0 0c17.7 0 32 14.3 32 32l0 384c0 17.7-14.3 32-32 32l0 0c-17.7 0-32-14.3-32-32l0-384c0-17.7 14.3-32 32-32z"/></svg>
+              </button>
+              <button class="control-btn ${isFav ? "favorited" : ""}" id="like-btn" data-song-id="${song?.id || ""}" ${disabledAttr}>${song ? this.ui.likeStatus("song", isFav, false, null) : '<i class="fa-solid fa-heart not-liked-icon"></i>'}</button>
+            </div>
+          </div>
+          <div class="queue-modal ${state.isQueueOpen ? "open" : ""}" id="queue-modal">
+            <div class="drag-handle"></div>
+            <div class="queue-header">
+              <h3 class="title">Up Next</h3>
+              <div class="queue-header-actions">
+                <button class="queue-action-btn" id="queue-save-playlist" title="Save remaining queue as a playlist">Save as Playlist</button>
+                <button class="queue-action-btn" id="queue-clear" title="Clear upcoming songs">Clear</button>
+                <button class="control-btn" id="close-queue">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="queue-list scroll-contain" id="queue-list"></div>
+          </div>
+          <div class="lyrics-overlay ${state.isLyricsOpen ? "visible" : ""}" id="lyrics-overlay">
+            <div class="lyrics-text"><p>Lyrics will appear here</p><p class="hint">Tap anywhere to close</p></div>
+          </div>
         </div>
-        <p class="note">${remaining.length} upcoming song${remaining.length === 1 ? "" : "s"} will be saved.</p>
-        <input type="text" id="save-queue-playlist-name" placeholder="Playlist name" class="input">
-        <button id="save-queue-playlist-confirm" class="cta">Save Playlist</button>
-      </div>
-    `);
-
-    document.getElementById("save-queue-playlist-confirm")?.addEventListener("click", () => {
-      const name = document.getElementById("save-queue-playlist-name")?.value.trim();
-      if (!name) return;
-
-      state.playlists.push({
-        id: Utils.newId("pl"),
-        name,
-        description: "Up Next Queue songlist saved as a playlist to listen later.",
-        tags: [],
-        songs: remaining.map((s) => Utils.id(s.id)),
-      });
-
-      state.persist();
-      state.modalClose();
-      state.showToast(`Playlist <b>${name}</b> created`);
-    });
-  }
-
-  toggleQueue() {
-    this.ui.state.isQueueOpen = !this.ui.state.isQueueOpen;
-    document.getElementById("queue-modal")?.classList.toggle("open", this.ui.state.isQueueOpen);
-    if (this.ui.state.isQueueOpen) this.renderQueueList();
-  }
-
-  openQueue() {
-    if (this.ui.state.isQueueOpen) return;
-    this.ui.state.isQueueOpen = true;
-    document.getElementById("queue-modal")?.classList.add("open");
-    this.renderQueueList();
-  }
-
-  closeQueue() {
-    this.ui.state.isQueueOpen = false;
-    document.getElementById("queue-modal")?.classList.remove("open");
-  }
-
-  toggleLyrics() {
-    this.ui.state.isLyricsOpen = !this.ui.state.isLyricsOpen;
-    document
-      .getElementById("lyrics-overlay")
-      ?.classList.toggle("visible", this.ui.state.isLyricsOpen);
-  }
-
-  toggleShare() {
-    const song = this.ui.state.currentSong;
-    if (!song) return;
-
-    const url = `${window.location.origin}/artist/${song.artistId}/album/${song.albumId}?song=${song.id}`;
-    if (navigator.share) {
-      navigator
-        .share({ title: song.title, text: `Listen to ${song.title} by ${song.artist}`, url })
-        .catch(() => {});
-    } else {
-      navigator.clipboard
-        ?.writeText(url)
-        .then(() => this.ui.state.showToast("Link copied to clipboard"));
-    }
-  }
-
-  cycleSpeed() {
-    const speeds = [0.5, 1, 1.5, 2];
-    const idx = (speeds.indexOf(this.ui.state.playbackRate) + 1) % speeds.length;
-    this.ui.state.playbackRate = speeds[idx];
-    this.ui.audioPlayer.audio.playbackRate = this.ui.state.playbackRate;
-
-    const btn = document.getElementById("speed-btn");
-    if (btn) {
-      btn.textContent = this.ui.state.playbackRate + "x";
-      btn.classList.toggle("active", this.ui.state.playbackRate !== 1);
-    }
-  }
-
-  toggleSleepTimer() {
-    this.openSleepMenu();
-  }
-
-  openSleepMenu() {
-    const state = this.ui.state;
-    const minutes = [5, 15, 30, 45, 60];
-    const activeMin = state.sleepTimerEndsAt
-      ? Math.round((state.sleepTimerEndsAt - Date.now()) / 60000)
-      : null;
-
-    state.modalOpen(`
-      <div data-modal="sleep" class="sleep-menu">
-        <div class="head"><h2 class="title">Sleep Timer</h2>
-          <button onclick="window.closeModal()" class="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-        </div>
-        <div data-list="options" class="sleep-options">
-          ${minutes
-            .map(
-              (m) =>
-                `<button class="sleep-option ${activeMin === m ? "active" : ""}" data-sleep-min="${m}"><span class="sleep-option-label">${m} minutes</span></button>`
-            )
-            .join("")}
-          <button class="sleep-option ${state.sleepTimerTrackEnd ? "active" : ""}" data-sleep-track="1"><span class="sleep-option-label">End of current track</span></button>
-          <button class="sleep-option sleep-option-off" data-sleep-off="1"><span class="sleep-option-label">Off</span></button>
-        </div>
-      </div>
-    `);
-
-    document
-      .querySelectorAll("#modal [data-sleep-min]")
-      .forEach((btn) =>
-        btn.addEventListener("click", () => this.setSleepTimer(parseInt(btn.dataset.sleepMin, 10)))
+      `
       );
 
-    document
-      .querySelector("#modal [data-sleep-track]")
-      ?.addEventListener("click", () => this.setSleepTrackEnd());
+      this.attachFullPlayerEvents();
+      this.renderQueueList();
 
-    document.querySelector("#modal [data-sleep-off]")?.addEventListener("click", () => {
-      this.clearSleepTimer();
-      state.modalClose();
-    });
-  }
+      if (song) this.setupVisualizer();
+      else {
+        const canvas = document.getElementById("visualizer");
+        if (canvas) canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+      }
+    },
 
-  setSleepTimer(minutes) {
-    const state = this.ui.state;
-    this.clearSleepTimer({ silent: true });
+    // softUpdateDrawer — original method implementation.
+    softUpdateDrawer: (drawer) => {
+      const song = this.ui.state.currentSong;
+      if (!song) return;
 
-    state.sleepTimerEndsAt = Date.now() + minutes * 60 * 1000;
-    state.sleepTimerId = setTimeout(() => this.fireSleepTimer(), minutes * 60 * 1000);
+      const state = this.ui.state;
+      const progress = state.duration ? (state.currentTime / state.duration) * 100 : 0;
 
-    document.getElementById("sleep-btn")?.classList.add("active");
-    this.startSleepBadge();
-    state.modalClose();
-    state.showToast(`Sleep timer: ${minutes} min`);
-  }
+      const fill = drawer.querySelector("#progress-fill");
+      if (fill) fill.style.width = `${progress}%`;
 
-  setSleepTrackEnd() {
-    const state = this.ui.state;
-    this.clearSleepTimer({ silent: true });
+      const curTime = drawer.querySelector("#drawer-current-time");
+      const totTime = drawer.querySelector("#total-time");
+      if (curTime) curTime.textContent = state.formatTime(state.currentTime);
+      if (totTime) totTime.textContent = state.formatTime(state.duration);
 
-    state.sleepTimerTrackEnd = true;
-    document.getElementById("sleep-btn")?.classList.add("active");
-    this.updateSleepBadge();
-    state.modalClose();
-    state.showToast("Sleep timer: stops after the current track");
-  }
+      const playBtn = drawer.querySelector("#play-pause-drawer");
+      if (playBtn) {
+        playBtn.classList.toggle("playing", state.isPlaying);
+        playBtn.innerHTML = state.isPlaying ? Icons.player.pause(32) : Icons.player.play(32);
+      }
 
-  clearSleepTimer({ silent = false } = {}) {
-    const state = this.ui.state;
+      const shuffleBtn = drawer.querySelector("#shuffle-btn");
+      if (shuffleBtn) shuffleBtn.classList.toggle("active", state.isShuffled);
 
-    if (state.sleepTimerId) clearTimeout(state.sleepTimerId);
-    state.sleepTimerId = null;
-    state.sleepTimerEndsAt = null;
-    state.sleepTimerTrackEnd = false;
+      const likeBtn = drawer.querySelector("#like-btn");
+      if (likeBtn) {
+        likeBtn.dataset.favSong = song.id;
+        window.heartManager?.bindAll(drawer);
+      }
 
-    if (this.sleepBadgeTimer) {
-      clearInterval(this.sleepBadgeTimer);
-      this.sleepBadgeTimer = null;
-    }
+      this.applyPlaybackErrorState();
 
-    document.getElementById("sleep-btn")?.classList.remove("active");
-    this.updateSleepBadge();
-
-    if (!silent) state.showToast("Sleep timer off");
-  }
-
-  fireSleepTimer() {
-    const state = this.ui.state;
-    state.sleepTimerId = null;
-    state.sleepTimerEndsAt = null;
-
-    if (state.isPlaying) this.ui.audioPlayer.togglePlay();
-
-    this.clearSleepTimer({ silent: true });
-    state.showToast("Sleep timer ended");
-  }
-
-  startSleepBadge() {
-    if (this.sleepBadgeTimer) clearInterval(this.sleepBadgeTimer);
-    this.updateSleepBadge();
-    this.sleepBadgeTimer = setInterval(() => this.updateSleepBadge(), 1000);
-  }
-
-  updateSleepBadge() {
-    const btn = document.getElementById("sleep-btn");
-    if (!btn) return;
-
-    const state = this.ui.state;
-    let badge = btn.querySelector(".sleep-badge");
-    const remaining = state.sleepTimerEndsAt
-      ? Math.max(0, state.sleepTimerEndsAt - Date.now())
-      : null;
-
-    if (remaining == null && !state.sleepTimerTrackEnd) {
-      badge?.remove();
-      return;
-    }
-
-    if (!badge) {
-      badge = document.createElement("span");
-      badge.className = "sleep-badge";
-      btn.appendChild(badge);
-    }
-
-    badge.textContent = state.sleepTimerTrackEnd
-      ? "track"
-      : Utils.fmtTime(Math.ceil(remaining / 1000));
-  }
-
-  setupVisualizer() {
-    const canvas = document.getElementById("visualizer");
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    let width;
-    let height;
-
-    const resize = () => {
-      width = canvas.offsetWidth;
-      height = canvas.offsetHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    resize();
-    window.addEventListener("resize", resize);
-
-    let analyser;
-    let dataArray;
-    let audioConnected = false;
-
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const source = audioCtx.createMediaElementSource(this.ui.audioPlayer.audio);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 64;
-      source.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      dataArray = new Uint8Array(analyser.frequencyBinCount);
-      audioConnected = true;
-    } catch {}
-
-    const barCount = 30;
-    const barTargets = new Float32Array(barCount);
-    const barCurrent = new Float32Array(barCount);
-
-    let accentRGB = { r: 255, g: 107, b: 107 };
-    window.addEventListener("themechange", (e) => {
-      if (e.detail?.accent) accentRGB = IdUtils.hslToRgb(e.detail.accent);
-    });
-
-    let animFrame;
-
-    const draw = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      if (this.ui.state.isPlaying) {
-        if (audioConnected && analyser && dataArray) {
-          analyser.getByteFrequencyData(dataArray);
-          const step = dataArray.length / barCount;
-          for (let i = 0; i < barCount; i++) {
-            let sum = 0;
-            const start = Math.floor(i * step);
-            const end = Math.floor((i + 1) * step);
-            for (let j = start; j < end; j++) sum += dataArray[j];
-            barTargets[i] = sum / Math.max(1, end - start) / 255;
-          }
-        } else {
-          const t = performance.now() / 1000;
-          for (let i = 0; i < barCount; i++) {
-            barTargets[i] =
-              Math.sin(t * 2 + i * 0.4) * 0.3 +
-              Math.sin(t * 3.5 + i * 0.7) * 0.2 +
-              Math.sin(t * 1.2 + i * 0.2) * 0.15 +
-              0.35;
-          }
+      if (this.ui.state.isVideoOpen) {
+        const drawerEl = document.getElementById("full-player-drawer");
+        if (drawerEl) {
+          drawerEl.querySelector("#album-wrapper")?.classList.add("video-mode");
+          this.renderVideoInfo(drawerEl);
+          this.ui.videoController?.remount?.(drawerEl);
         }
+      }
+    },
 
-        const lerpFactor = 0.12;
-        for (let i = 0; i < barCount; i++) {
-          barCurrent[i] += (barTargets[i] - barCurrent[i]) * lerpFactor;
-        }
+    // renderVideoInfo — original method implementation.
+    renderVideoInfo: (drawer) => {
+      const info = this.ui.state.videoInfo;
 
-        const halfBars = Math.floor(barCount / 2);
-        const barWidth = width / barCount;
-        const centerX = width / 2;
+      let bar = drawer.querySelector(".video-info-bar");
+      if (!info || !this.ui.state.isVideoOpen) {
+        if (bar) bar.remove();
+        return;
+      }
 
-        for (let i = 0; i < halfBars; i++) {
-          const h = barCurrent[i] * height * 0.85;
-          if (h < 1) continue;
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "video-info-bar";
+        const wrapper = drawer.querySelector("#album-wrapper");
+        if (!wrapper || !wrapper.parentNode) return;
+        wrapper.parentNode.insertBefore(bar, wrapper.nextSibling);
+      }
 
-          const xLeft = centerX - (i + 1) * barWidth;
-          const xRight = centerX + i * barWidth;
-          const y = height - h;
+      const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(info.videoId)}`;
 
-          const gradient = ctx.createLinearGradient(0, y, 0, height);
-          gradient.addColorStop(0, `rgba(${accentRGB.r},${accentRGB.g},${accentRGB.b}, 0)`);
-          gradient.addColorStop(0.5, `rgba(${accentRGB.r},${accentRGB.g},${accentRGB.b}, 0.25)`);
-          gradient.addColorStop(1, `rgba(${accentRGB.r},${accentRGB.g},${accentRGB.b}, 0.55)`);
-          ctx.fillStyle = gradient;
+      bar.innerHTML = `
+        <div class="video-info-text">
+          <span class="video-info-label">Now Playing Video</span>
+          <span class="video-info-title">${Utils.esc(info.title || "")}</span>
+          <span class="video-info-channel">${Utils.esc(info.channel || "")}</span>
+        </div>
+        <div class="video-info-actions">
+          <button type="button" class="video-info-btn" data-video-back title="Back to audio">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            <span>Audio</span>
+          </button>
+          <a class="video-info-btn" href="${videoUrl}" target="_blank"
+             rel="noopener noreferrer" title="Open on YouTube">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+            <span>YouTube</span>
+          </a>
+        </div>
+      `;
 
-          const w = barWidth - 2;
-          ctx.beginPath();
+      bar.querySelector("[data-video-back]")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.ui.videoController?.close();
+      });
+    },
 
-          if (typeof ctx.roundRect === "function") {
-            ctx.roundRect(xLeft, y, w, h, [3, 3, 0, 0]);
-            ctx.roundRect(xRight, y, w, h, [3, 3, 0, 0]);
+    // renderQueueList — original method implementation.
+    renderQueueList: () => {
+      const list = document.getElementById("queue-list");
+      if (!list) return;
+
+      const state = this.ui.state;
+      list.innerHTML = "";
+
+      if (!state.queue.length) {
+        list.innerHTML = '<div class="empty">Queue is empty</div>';
+        return;
+      }
+
+      state.queue.forEach((song, idx) => {
+        const item = document.createElement("div");
+        item.className = `queue-item ${idx === state.queueIndex ? "active" : ""}`;
+        item.draggable = true;
+        item.dataset.queueIdx = idx;
+
+        item.onclick = (e) => {
+          if (e.target.closest(".queue-item-remove") || e.target.closest(".queue-drag-handle")) return;
+          this.ui.audioPlayer.playSong(song, state.queue, true, "queue");
+          this.closeQueue();
+        };
+
+        const indicator =
+          idx === state.queueIndex
+            ? `<div class="now-playing-indicator"><div class="bar-anim"></div><div class="bar-anim"></div><div class="bar-anim"></div></div>`
+            : `<span class="num">${idx + 1}</span>`;
+
+        const cover = song.coverUrl || Config.DEFAULT_COVER;
+
+        item.innerHTML = `
+          <span class="queue-drag-handle" title="Drag to reorder">${Icons.general.dragHandle(14)}</span>
+          <img src="${cover}" class="queue-item-thumb">
+          <div class="queue-item-info"><div class="queue-item-title">${song.title}</div><div class="queue-item-artist">${song.artist}</div></div>
+          ${indicator}
+          <button class="queue-item-remove" title="Remove from queue">${Icons.general.close(12)}</button>
+        `;
+
+        item.querySelector(".queue-item-remove").addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.removeQueueItem(idx);
+        });
+
+        item.addEventListener("dragstart", (e) => {
+          this.dragQueueIdx = idx;
+          item.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "move";
+          try {
+            e.dataTransfer.setData("text/plain", String(idx));
+          } catch (err) {}
+        });
+
+        item.addEventListener("dragend", () => {
+          item.classList.remove("dragging");
+          this.dragQueueIdx = null;
+        });
+
+        item.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+        });
+
+        item.addEventListener("drop", (e) => {
+          e.preventDefault();
+          let from = this.dragQueueIdx;
+          if (from == null) {
+            const parsed = parseInt(e.dataTransfer.getData("text/plain"), 10);
+            from = Number.isInteger(parsed) ? parsed : null;
+          }
+          if (from != null && from !== idx) this.moveQueueItem(from, idx);
+        });
+
+        list.appendChild(item);
+      });
+    },
+  };
+
+  // SYNC — operations grouped by responsibility.
+  sync = {
+    // startProgressLoop — original method implementation.
+    startProgressLoop: () => {
+      if (this.rafId) return;
+      const tick = () => {
+        this.updateProgressOnly();
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    },
+
+    // stopProgressLoop — original method implementation.
+    stopProgressLoop: () => {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.updateProgressOnly();
+    },
+
+    // setPlayingUI — original method implementation.
+    setPlayingUI: (isPlaying) => {
+      const label = `<span class="miniToggleLabel">${isPlaying ? "Pause" : "Play"}</span>`;
+      const playSVG = Icons.player.play(22);
+      const pauseSVG = Icons.player.pause(22);
+
+      const miniBtn = document.getElementById("toggle-play-mini");
+      if (miniBtn) miniBtn.innerHTML = (isPlaying ? pauseSVG : playSVG) + label;
+
+      window.appShell?.syncRailPlayer?.();
+
+      const drawerBtn = document.getElementById("play-pause-drawer");
+      if (drawerBtn) {
+        drawerBtn.classList.toggle("playing", isPlaying);
+        drawerBtn.innerHTML = isPlaying ? Icons.player.pause(32) : Icons.player.play(32);
+      }
+    },
+
+    // updateProgressOnly — original method implementation.
+    updateProgressOnly: () => {
+      const state = this.ui.state;
+      const pct = state.duration ? (state.currentTime / state.duration) * 100 : 0;
+      const pctStr = `${pct}%`;
+      const cur = state.formatTime(state.currentTime);
+      const total = state.formatTime(state.duration);
+
+      const miniProgress = document.getElementById("mini-progress");
+      if (miniProgress) miniProgress.style.width = pctStr;
+
+      const progressFill = document.getElementById("progress-fill");
+      if (progressFill) progressFill.style.width = pctStr;
+
+      const curEl = document.getElementById("drawer-current-time");
+      if (curEl) curEl.textContent = cur;
+
+      const totalEl = document.getElementById("total-time");
+      if (totalEl) totalEl.textContent = total;
+
+      window.appShell?.syncRailProgress?.(pctStr, cur, total);
+    },
+
+    // showCoverBuffer — original method implementation.
+    showCoverBuffer: () => {
+      this.coverBufferVisible = true;
+      const cover = document.querySelector("#player-bar-container .mini-cover");
+      if (!cover) return;
+      if (cover.querySelector(".mini-cover-buffer")) return;
+
+      const overlay = document.createElement("div");
+      overlay.className = "mini-cover-buffer";
+      const circle = document.createElement("div");
+      circle.className = "spnr-circle";
+      overlay.appendChild(circle);
+      cover.appendChild(overlay);
+    },
+
+    // hideCoverBuffer — original method implementation.
+    hideCoverBuffer: () => {
+      this.coverBufferVisible = false;
+      document
+        .querySelectorAll("#player-bar-container .mini-cover-buffer")
+        .forEach((el) => el.remove());
+    },
+
+    // applyPlaybackErrorState — original method implementation.
+    applyPlaybackErrorState: () => {
+      const state = this.ui.state;
+      const hasError = !!(state.audioError && state.currentSong && state.audioError === state.currentSong.id);
+
+      if (hasError) this.hideCoverBuffer();
+
+      const miniInner = document.querySelector("#player-bar-container .mini-player-inner");
+      if (miniInner) miniInner.classList.toggle("audio-missing", hasError);
+
+      [
+        "toggle-play-mini",
+        "skip-forward-mini",
+        "play-pause-drawer",
+        "prev-btn",
+        "next-btn",
+        "shuffle-btn",
+        "like-btn",
+      ].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        if (hasError) btn.setAttribute("disabled", "");
+        else if (state.currentSong) btn.removeAttribute("disabled");
+      });
+    },
+  };
+
+  // QUEUE — operations grouped by responsibility.
+  queue = {
+    // moveQueueItem — original method implementation.
+    moveQueueItem: (from, to) => {
+      const state = this.ui.state;
+      if (from < 0 || from >= state.queue.length || to < 0 || to >= state.queue.length) return;
+
+      const [moved] = state.queue.splice(from, 1);
+      state.queue.splice(to, 0, moved);
+
+      if (state.queueIndex === from) state.queueIndex = to;
+      else if (from < state.queueIndex && to >= state.queueIndex) state.queueIndex--;
+      else if (from > state.queueIndex && to <= state.queueIndex) state.queueIndex++;
+
+      this.renderQueueList();
+    },
+
+    // removeQueueItem — original method implementation.
+    removeQueueItem: (idx) => {
+      const state = this.ui.state;
+      if (idx < 0 || idx >= state.queue.length) return;
+
+      const wasCurrent = idx === state.queueIndex;
+      state.queue.splice(idx, 1);
+
+      if (wasCurrent) state.queueIndex = idx - 1;
+      else if (idx < state.queueIndex) state.queueIndex--;
+
+      this.renderQueueList();
+      state.showToast("Removed from queue");
+    },
+
+    // clearQueue — original method implementation.
+    clearQueue: () => {
+      const state = this.ui.state;
+      const current = state.queue[state.queueIndex] || state.currentSong;
+      state.queue = current ? [current] : [];
+      state.queueIndex = current ? 0 : -1;
+      this.renderQueueList();
+      state.showToast("Queue cleared");
+    },
+
+    // saveQueueAsPlaylist — original method implementation.
+    saveQueueAsPlaylist: () => {
+      const state = this.ui.state;
+      const remaining = state.queue.slice(Math.max(0, state.queueIndex + 1));
+
+      if (!remaining.length) {
+        state.showToast("No upcoming songs to save");
+        return;
+      }
+
+      state.modalOpen(`
+        <div data-modal="save-queue" class="saveQueue">
+          <div class="head"><h2 class="title">Save Queue as Playlist</h2>
+            <button onclick="window.closeModal()" class="close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          </div>
+          <p class="note">${remaining.length} upcoming song${remaining.length === 1 ? "" : "s"} will be saved.</p>
+          <input type="text" id="save-queue-playlist-name" placeholder="Playlist name" class="input">
+          <button id="save-queue-playlist-confirm" class="cta">Save Playlist</button>
+        </div>
+      `);
+
+      document.getElementById("save-queue-playlist-confirm")?.addEventListener("click", () => {
+        const name = document.getElementById("save-queue-playlist-name")?.value.trim();
+        if (!name) return;
+
+        state.playlists.push({
+          id: Utils.newId("pl"),
+          name,
+          description: "Up Next Queue songlist saved as a playlist to listen later.",
+          tags: [],
+          songs: remaining.map((s) => Utils.id(s.id)),
+        });
+
+        state.persist();
+        state.modalClose();
+        state.showToast(`Playlist <b>${name}</b> created`);
+      });
+    },
+  };
+
+  // UTILS — operations grouped by responsibility.
+  utils = {
+    // setupVisualizer — original method implementation.
+    setupVisualizer: () => {
+      const canvas = document.getElementById("visualizer");
+      if (!canvas) return;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      let width;
+      let height;
+
+      const resize = () => {
+        width = canvas.offsetWidth;
+        height = canvas.offsetHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+
+      resize();
+      window.addEventListener("resize", resize);
+
+      let analyser;
+      let dataArray;
+      let audioConnected = false;
+
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaElementSource(this.ui.audioPlayer.audio);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        audioConnected = true;
+      } catch {}
+
+      const barCount = 30;
+      const barTargets = new Float32Array(barCount);
+      const barCurrent = new Float32Array(barCount);
+
+      let accentRGB = { r: 255, g: 107, b: 107 };
+      window.addEventListener("themechange", (e) => {
+        if (e.detail?.accent) accentRGB = IdUtils.hslToRgb(e.detail.accent);
+      });
+
+      let animFrame;
+
+      const draw = () => {
+        ctx.clearRect(0, 0, width, height);
+
+        if (this.ui.state.isPlaying) {
+          if (audioConnected && analyser && dataArray) {
+            analyser.getByteFrequencyData(dataArray);
+            const step = dataArray.length / barCount;
+            for (let i = 0; i < barCount; i++) {
+              let sum = 0;
+              const start = Math.floor(i * step);
+              const end = Math.floor((i + 1) * step);
+              for (let j = start; j < end; j++) sum += dataArray[j];
+              barTargets[i] = sum / Math.max(1, end - start) / 255;
+            }
           } else {
-            ctx.moveTo(xLeft + 3, y);
-            ctx.lineTo(xLeft + w - 3, y);
-            ctx.quadraticCurveTo(xLeft + w, y, xLeft + w, y + 3);
-            ctx.lineTo(xLeft + w, y + h);
-            ctx.lineTo(xLeft, y + h);
-            ctx.lineTo(xLeft, y + 3);
-            ctx.quadraticCurveTo(xLeft, y, xLeft + 3, y);
-
-            ctx.moveTo(xRight + 3, y);
-            ctx.lineTo(xRight + w - 3, y);
-            ctx.quadraticCurveTo(xRight + w, y, xRight + w, y + 3);
-            ctx.lineTo(xRight + w, y + h);
-            ctx.lineTo(xRight, y + h);
-            ctx.lineTo(xRight, y + 3);
-            ctx.quadraticCurveTo(xRight, y, xRight + 3, y);
+            const t = performance.now() / 1000;
+            for (let i = 0; i < barCount; i++) {
+              barTargets[i] =
+                Math.sin(t * 2 + i * 0.4) * 0.3 +
+                Math.sin(t * 3.5 + i * 0.7) * 0.2 +
+                Math.sin(t * 1.2 + i * 0.2) * 0.15 +
+                0.35;
+            }
           }
 
-          ctx.fill();
+          const lerpFactor = 0.12;
+          for (let i = 0; i < barCount; i++) {
+            barCurrent[i] += (barTargets[i] - barCurrent[i]) * lerpFactor;
+          }
+
+          const halfBars = Math.floor(barCount / 2);
+          const barWidth = width / barCount;
+          const centerX = width / 2;
+
+          for (let i = 0; i < halfBars; i++) {
+            const h = barCurrent[i] * height * 0.85;
+            if (h < 1) continue;
+
+            const xLeft = centerX - (i + 1) * barWidth;
+            const xRight = centerX + i * barWidth;
+            const y = height - h;
+
+            const gradient = ctx.createLinearGradient(0, y, 0, height);
+            gradient.addColorStop(0, `rgba(${accentRGB.r},${accentRGB.g},${accentRGB.b}, 0)`);
+            gradient.addColorStop(0.5, `rgba(${accentRGB.r},${accentRGB.g},${accentRGB.b}, 0.25)`);
+            gradient.addColorStop(1, `rgba(${accentRGB.r},${accentRGB.g},${accentRGB.b}, 0.55)`);
+            ctx.fillStyle = gradient;
+
+            const w = barWidth - 2;
+            ctx.beginPath();
+
+            if (typeof ctx.roundRect === "function") {
+              ctx.roundRect(xLeft, y, w, h, [3, 3, 0, 0]);
+              ctx.roundRect(xRight, y, w, h, [3, 3, 0, 0]);
+            } else {
+              ctx.moveTo(xLeft + 3, y);
+              ctx.lineTo(xLeft + w - 3, y);
+              ctx.quadraticCurveTo(xLeft + w, y, xLeft + w, y + 3);
+              ctx.lineTo(xLeft + w, y + h);
+              ctx.lineTo(xLeft, y + h);
+              ctx.lineTo(xLeft, y + 3);
+              ctx.quadraticCurveTo(xLeft, y, xLeft + 3, y);
+
+              ctx.moveTo(xRight + 3, y);
+              ctx.lineTo(xRight + w - 3, y);
+              ctx.quadraticCurveTo(xRight + w, y, xRight + w, y + 3);
+              ctx.lineTo(xRight + w, y + h);
+              ctx.lineTo(xRight, y + h);
+              ctx.lineTo(xRight, y + 3);
+              ctx.quadraticCurveTo(xRight, y, xRight + 3, y);
+            }
+
+            ctx.fill();
+          }
         }
-      }
 
-      animFrame = requestAnimationFrame(draw);
-    };
+        animFrame = requestAnimationFrame(draw);
+      };
 
-    draw();
+      draw();
 
-    const observer = new MutationObserver(() => {
-      if (!document.getElementById("full-player-drawer")) {
-        cancelAnimationFrame(animFrame);
-        observer.disconnect();
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+      const observer = new MutationObserver(() => {
+        if (!document.getElementById("full-player-drawer")) {
+          cancelAnimationFrame(animFrame);
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    },
+  };
+
+  // Legacy APIs remain callable until existing consumers are migrated.
+  bindAudioEvents(...args) {
+    return this.events.bindAudioEvents(...args);
+  }
+  attachFullPlayerEvents(...args) {
+    return this.events.attachFullPlayerEvents(...args);
+  }
+  attachVideoControls(...args) {
+    return this.events.attachVideoControls(...args);
+  }
+  openDrawer(...args) {
+    return this.controls.openDrawer(...args);
+  }
+  closeDrawer(...args) {
+    return this.controls.closeDrawer(...args);
+  }
+  toggleQueue(...args) {
+    return this.controls.toggleQueue(...args);
+  }
+  openQueue(...args) {
+    return this.controls.openQueue(...args);
+  }
+  closeQueue(...args) {
+    return this.controls.closeQueue(...args);
+  }
+  toggleLyrics(...args) {
+    return this.controls.toggleLyrics(...args);
+  }
+  toggleShare(...args) {
+    return this.controls.toggleShare(...args);
+  }
+  cycleSpeed(...args) {
+    return this.controls.cycleSpeed(...args);
+  }
+  toggleSleepTimer(...args) {
+    return this.controls.toggleSleepTimer(...args);
+  }
+  openSleepMenu(...args) {
+    return this.controls.openSleepMenu(...args);
+  }
+  setSleepTimer(...args) {
+    return this.controls.setSleepTimer(...args);
+  }
+  setSleepTrackEnd(...args) {
+    return this.controls.setSleepTrackEnd(...args);
+  }
+  clearSleepTimer(...args) {
+    return this.controls.clearSleepTimer(...args);
+  }
+  fireSleepTimer(...args) {
+    return this.controls.fireSleepTimer(...args);
+  }
+  startSleepBadge(...args) {
+    return this.controls.startSleepBadge(...args);
+  }
+  updateSleepBadge(...args) {
+    return this.controls.updateSleepBadge(...args);
+  }
+  renderMiniPlayer(...args) {
+    return this.render.renderMiniPlayer(...args);
+  }
+  renderFullPlayer(...args) {
+    return this.render.renderFullPlayer(...args);
+  }
+  softUpdateDrawer(...args) {
+    return this.render.softUpdateDrawer(...args);
+  }
+  renderVideoInfo(...args) {
+    return this.render.renderVideoInfo(...args);
+  }
+  renderQueueList(...args) {
+    return this.render.renderQueueList(...args);
+  }
+  startProgressLoop(...args) {
+    return this.sync.startProgressLoop(...args);
+  }
+  stopProgressLoop(...args) {
+    return this.sync.stopProgressLoop(...args);
+  }
+  setPlayingUI(...args) {
+    return this.sync.setPlayingUI(...args);
+  }
+  updateProgressOnly(...args) {
+    return this.sync.updateProgressOnly(...args);
+  }
+  showCoverBuffer(...args) {
+    return this.sync.showCoverBuffer(...args);
+  }
+  hideCoverBuffer(...args) {
+    return this.sync.hideCoverBuffer(...args);
+  }
+  applyPlaybackErrorState(...args) {
+    return this.sync.applyPlaybackErrorState(...args);
+  }
+  moveQueueItem(...args) {
+    return this.queue.moveQueueItem(...args);
+  }
+  removeQueueItem(...args) {
+    return this.queue.removeQueueItem(...args);
+  }
+  clearQueue(...args) {
+    return this.queue.clearQueue(...args);
+  }
+  saveQueueAsPlaylist(...args) {
+    return this.queue.saveQueueAsPlaylist(...args);
+  }
+  setupVisualizer(...args) {
+    return this.utils.setupVisualizer(...args);
   }
 }
 
