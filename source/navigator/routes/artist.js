@@ -31,7 +31,6 @@ class Artists {
 
   // VIEWS: related methods and behavior.
   views = {
-    // render
     render: () => {
       this.bindWhenReady();
       return `
@@ -43,7 +42,6 @@ class Artists {
       `;
     },
 
-    // renderFull
     renderFull: (artist, activeAlbum) => {
       const state = this.ui.state;
       const similarIds = artist.similar || [];
@@ -63,7 +61,6 @@ class Artists {
       `;
     },
 
-    // renderHeader
     renderHeader: (artist) => {
       const isFav = this.ui.favorites.isArtist(artist.id);
 
@@ -75,7 +72,6 @@ class Artists {
       `;
     },
 
-    // renderAlbumTabs
     renderAlbumTabs: (artist, activeAlbum) => {
       return `
         <nav class="albumTabsBar" data-area="albums" aria-label="Albums">
@@ -91,7 +87,6 @@ class Artists {
       `;
     },
 
-    // renderHeroCover
     renderHeroCover: (artist, activeAlbum) => {
       return `
         <div class="hero-cover">
@@ -108,7 +103,6 @@ class Artists {
       `;
     },
 
-    // renderMetaSummary
     renderMetaSummary: (artist, activeAlbum) => {
       const isAlbumFav = this.ui.favorites.isAlbum(activeAlbum.id);
 
@@ -133,12 +127,10 @@ class Artists {
       `;
     },
 
-    // renderSongsList
     renderSongsList: (artist, activeAlbum) => {
       return `<div data-list="songs" data-type="album" class="hero-songs"><div id="songsList" class="body">${activeAlbum.songs.map((song, i) => this.createSongRow(song, i, artist, activeAlbum)).join("")}</div></div>`;
     },
 
-    // createSongRow
     createSongRow: (song, index, artist, album) => {
       const isFav = this.ui.favorites.isSong(song.id);
       const isPlaying = this.ui.state.currentSong?.id == song.id;
@@ -160,7 +152,6 @@ class Artists {
       `;
     },
 
-    // similarMarquee
     similarMarquee: (rows, artistId) => {
       const configs = [
         ["left", 40],
@@ -198,7 +189,6 @@ class Artists {
 
   // EVENTS: related methods and behavior.
   events = {
-    // bindWhenReady
     bindWhenReady: async (attempts = 0) => {
       const root = document.querySelector('[data-page="artist"]');
       if (!root) {
@@ -244,7 +234,6 @@ class Artists {
       this.ui.contentEvents?.attachContentEvents?.();
     },
 
-    // bindSimilarPills
     bindSimilarPills: () => {
       const root = this.getRoot();
       if (!root || root.similarBound) return;
@@ -274,7 +263,6 @@ class Artists {
       });
     },
 
-    // bindAlbumTabsClick
     bindAlbumTabsClick: () => {
       const root = this.getRoot();
       if (!root) return;
@@ -315,14 +303,12 @@ class Artists {
 
   // SYNC: related methods and behavior.
   sync = {
-    // afterRender
     afterRender: () => {
       this.watchAlbumTabsPin();
       this.bindAlbumTabsClick();
       this.bindSimilarPills();
     },
 
-    // scrollHeroIntoView
     scrollHeroIntoView: () => {
       const root = this.getRoot();
       if (!root) return;
@@ -338,7 +324,6 @@ class Artists {
       window.scrollTo({ top: targetY, behavior: "smooth" });
     },
 
-    // watchAlbumTabsPin
     watchAlbumTabsPin: () => {
       const root = this.getRoot();
       if (!root) return;
@@ -382,7 +367,6 @@ class Artists {
       window.addEventListener("scroll", this.tabsScrollHandler, { passive: true, capture: true });
     },
 
-    // pinTop
     pinTop: () => {
       const shell = document.getElementById("app-shell");
       const raw = shell ? getComputedStyle(shell).getPropertyValue("--crumbStickTop") : "";
@@ -393,64 +377,29 @@ class Artists {
 
   // UTILS: related methods and behavior.
   utils = {
-    // getRoot
     getRoot: () => {
       return document.querySelector('[data-page="artist"]');
     },
   };
 
   // Backward-compatible API for existing route handlers.
-  render(...args) {
-    return this.views.render(...args);
-  }
-  renderFull(...args) {
-    return this.views.renderFull(...args);
-  }
-  renderHeader(...args) {
-    return this.views.renderHeader(...args);
-  }
-  renderAlbumTabs(...args) {
-    return this.views.renderAlbumTabs(...args);
-  }
-  renderHeroCover(...args) {
-    return this.views.renderHeroCover(...args);
-  }
-  renderMetaSummary(...args) {
-    return this.views.renderMetaSummary(...args);
-  }
-  renderSongsList(...args) {
-    return this.views.renderSongsList(...args);
-  }
-  createSongRow(...args) {
-    return this.views.createSongRow(...args);
-  }
-  similarMarquee(...args) {
-    return this.views.similarMarquee(...args);
-  }
-  async bindWhenReady(...args) {
-    return this.events.bindWhenReady(...args);
-  }
-  bindSimilarPills(...args) {
-    return this.events.bindSimilarPills(...args);
-  }
-  bindAlbumTabsClick(...args) {
-    return this.events.bindAlbumTabsClick(...args);
-  }
-  afterRender(...args) {
-    return this.sync.afterRender(...args);
-  }
-  scrollHeroIntoView(...args) {
-    return this.sync.scrollHeroIntoView(...args);
-  }
-  watchAlbumTabsPin(...args) {
-    return this.sync.watchAlbumTabsPin(...args);
-  }
-  pinTop(...args) {
-    return this.sync.pinTop(...args);
-  }
-  getRoot(...args) {
-    return this.utils.getRoot(...args);
-  }
+  render(...args) { return this.views.render(...args); }
+  renderFull(...args) { return this.views.renderFull(...args); }
+  renderHeader(...args) { return this.views.renderHeader(...args); }
+  renderAlbumTabs(...args) { return this.views.renderAlbumTabs(...args); }
+  renderHeroCover(...args) { return this.views.renderHeroCover(...args); }
+  renderMetaSummary(...args) { return this.views.renderMetaSummary(...args); }
+  renderSongsList(...args) { return this.views.renderSongsList(...args); }
+  createSongRow(...args) { return this.views.createSongRow(...args); }
+  similarMarquee(...args) { return this.views.similarMarquee(...args); }
+  async bindWhenReady(...args) { return this.events.bindWhenReady(...args); }
+  bindSimilarPills(...args) { return this.events.bindSimilarPills(...args); }
+  bindAlbumTabsClick(...args) { return this.events.bindAlbumTabsClick(...args); }
+  afterRender(...args) { return this.sync.afterRender(...args); }
+  scrollHeroIntoView(...args) { return this.sync.scrollHeroIntoView(...args); }
+  watchAlbumTabsPin(...args) { return this.sync.watchAlbumTabsPin(...args); }
+  pinTop(...args) { return this.sync.pinTop(...args); }
+  getRoot(...args) { return this.utils.getRoot(...args); }
 }
 
 window.Artists = Artists;
