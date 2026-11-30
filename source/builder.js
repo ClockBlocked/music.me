@@ -793,571 +793,590 @@ class ContentEvents {
 
   esc(text = "") { return Utils.esc(text); }
 
-  setupHeartButton(btn, type, id) {
-    window.heartManager?.bindAll(btn?.parentElement || document);
-  }
 
   attachHeartEvents() { window.heartManager?.bindAll(document); }
 
-  attachPlaylistEditorEvents(pageKey) {
-    const state = this.ui.state;
-    const isCreate = pageKey === "createPlaylist";
-
-    const playlist = isCreate
-      ? state.draftPlaylist
-      : state.playlists.find((p) => String(p.id) === String(state.editingPlaylistId));
-    if (!playlist) return;
-
-    const id = isCreate ? null : state.editingPlaylistId;
-    const root = document.querySelector(
-      `[data-page="${isCreate ? "create-playlist" : "edit-playlist"}"]`
-    );
-    if (!root) return;
-
-    const commitField = (field, value) => {
-      if (isCreate) {
-        playlist[field] = value;
-        return;
-      }
-      if (field === "name") window.favoritesPlaylists.renamePlaylist(id, value);
-      else if (field === "description") window.favoritesPlaylists.updateDesc(id, value);
-      else playlist[field] = value;
-    };
-
-    const commitTags = (tags) => {
-      if (isCreate) { playlist.tags = tags; return; }
-      window.favoritesPlaylists.updateTags(id, tags);
-    };
-
-    const commitOrder = (songs) => {
-      if (isCreate) { playlist.songs = songs; this.ui.render(); return; }
-      window.favoritesPlaylists.reorderSongs(id, songs);
-      this.ui.render();
-    };
-
-    const removeAt = (index) => {
-      const songId = playlist.songs[index];
-      const song = state.getSongById(songId);
-      if (isCreate) {
-        const next = [...playlist.songs];
-        next.splice(index, 1);
-        playlist.songs = next;
-        this.ui.render();
-        return;
-      }
-      if (song) {
-        window.favoritesPlaylists.removeSongFromPlaylist(id, songId);
-      } else {
-        const next = [...playlist.songs];
-        next.splice(index, 1);
-        window.favoritesPlaylists.reorderSongs(id, next);
-        this.ui.render();
-      }
-    };
-
-    const nameInput = root.querySelector("#edit-pl-name, #create-pl-name");
-    const descInput = root.querySelector("#edit-pl-desc, #create-pl-desc");
-    const tagWrap   = root.querySelector("#edit-pl-tags, #create-pl-tags");
-    const list      = root.querySelector("#edit-playlist-songs, #create-playlist-songs");
-
-    if (nameInput) {
-      nameInput.addEventListener("input", () => {
-        playlist.name = nameInput.value;
-        if (isCreate) {
-          const doneBtn = root.querySelector(".edit-playlist-done");
-          if (doneBtn) doneBtn.disabled = !nameInput.value.trim();
-        }
-      });
-      nameInput.addEventListener("change", () => commitField("name", nameInput.value));
-    }
-
-    if (descInput) {
-      descInput.addEventListener("input", () => { playlist.description = descInput.value; });
-      descInput.addEventListener("change", () => commitField("description", descInput.value));
-    }
-
-    if (tagWrap) {
-      const input = tagWrap.querySelector(".edit-playlist-tag-input");
-      input?.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        const raw = input.value.trim();
-        if (!raw) return;
-        const vals = raw.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
-        const tags = [...(playlist.tags || [])];
-        vals.forEach((value) => {
-          if (!tags.includes(value) && tags.length < 8) tags.push(value);
-        });
-        input.value = "";
-        commitTags(tags);
-        this.ui.render();
-      });
-      tagWrap.addEventListener("click", (e) => {
-        const btn = e.target.closest(".edit-playlist-tag-remove");
-        if (!btn) return;
-        const tag = btn.dataset.tag;
-        const tags = (playlist.tags || []).filter((t) => t !== tag);
-        commitTags(tags);
-        this.ui.render();
-      });
-    }
-
-    root.querySelectorAll("[data-action]").forEach((btn) => {
-      if (btn.dataset.action === "remove-song") return;
-
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const action = btn.dataset.action;
-
-        switch (action) {
-          case "back":
-            state.draftPlaylist = null;
-            this.ui.navigate("playlists");
-            break;
-
-          case "done":
-            this.ui.navigate("playlists");
-            break;
-
-          case "create": {
-            const draft = state.draftPlaylist;
-            if (!draft || !draft.name.trim()) return;
-            const newId = (crypto?.randomUUID?.() ?? `pl_${Date.now()}`);
-            state.playlists.unshift({
-              id: newId,
-              name: draft.name.trim(),
-              description: (draft.description || "").trim(),
-              tags: [...(draft.tags || [])],
-              songs: [...draft.songs],
-              coverUrl: draft.coverUrl || null,
-            });
-            state.persist?.();
-            state.draftPlaylist = null;
-            state.selectedPlaylistName = null;
-            state.showToast?.("Playlist created");
-            this.ui.navigate("playlists");
-            break;
-          }
-
-          case "delete-playlist":
-            window.favoritesPlaylists._confirmDelete(id);
-            break;
-
-          case "shuffle-play": {
-            const queue = isCreate
-              ? (playlist.songs || []).map((sid) => state.getSongById(sid)).filter(Boolean)
-              : state.buildPlaylistQueue(id);
-            if (queue.length) {
-              const shuffled = Utils.shuffle(queue);
-              this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "playlist");
-            }
-            break;
-          }
-
-          case "add-songs":
-            this.ui.navigate("library");
-            break;
-
-          case "change-cover":
-            break;
-        }
-      });
-    });
-
-    if (list) {
-      let dragIdx = null;
-      list.querySelectorAll(".edit-playlist-song-row").forEach((row) => {
-        row.addEventListener("dragstart", (e) => {
-          dragIdx = parseInt(row.dataset.index, 10);
-          row.classList.add("dragging");
-          e.dataTransfer.effectAllowed = "move";
-          try { e.dataTransfer.setData("text/plain", String(dragIdx)); } catch {}
-        });
-        row.addEventListener("dragend", () => {
-          row.classList.remove("dragging");
-          list.querySelectorAll(".edit-playlist-song-row")
-              .forEach((r) => r.classList.remove("drop-target"));
-          dragIdx = null;
-        });
-        row.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-          list.querySelectorAll(".edit-playlist-song-row")
-              .forEach((r) => r.classList.remove("drop-target"));
-          row.classList.add("drop-target");
-        });
-        row.addEventListener("drop", (e) => {
-          e.preventDefault();
-          const targetIdx = parseInt(row.dataset.index, 10);
-          if (dragIdx === null || isNaN(targetIdx) || dragIdx === targetIdx) return;
-          const newOrder = [...playlist.songs];
-          const [moved] = newOrder.splice(dragIdx, 1);
-          newOrder.splice(targetIdx, 0, moved);
-          commitOrder(newOrder);
-        });
-      });
-
-      list.addEventListener("click", (e) => {
-        const btn = e.target.closest('[data-action="remove-song"]');
-        if (!btn) return;
-        e.stopPropagation();
-        removeAt(parseInt(btn.dataset.index, 10));
-      });
-    }
-  }
 
   showArtistPopover(artistId, event) { return this.popups.showArtistPopover(artistId, event); }
   showSongMenu(songId, event) { return this.popups.showSongMenu(songId, event); }
 
-  attachContentEvents() {
-    window.heartManager?.prune();
-    window.heartManager?.bindAll(document);
+  // EVENTS: cohesive behavior and related operations.
+  events = {
+    // setupHeartButton: original logic preserved.
+    setupHeartButton: (btn, type, id) => {
+      window.heartManager?.bindAll(btn?.parentElement || document);
+    },
 
-    const mainContent = document.getElementById("main-content");
-    if (mainContent && !mainContent.artistClicksBound) {
-      mainContent.artistClicksBound = true;
-      mainContent.addEventListener("click", (e) => {
-        const el = e.target.closest("[data-artist-id]");
-        if (!el) return;
-        const artistId = el.dataset.artistId;
-        const albumId = el.dataset.albumId || null;
-        e.stopPropagation();
-        this.ui.navigate("artist", artistId, albumId);
+    // attachPlaylistEditorEvents: original logic preserved.
+    attachPlaylistEditorEvents: (pageKey) => {
+      const state = this.ui.state;
+      const isCreate = pageKey === "createPlaylist";
+
+      const playlist = isCreate
+        ? state.draftPlaylist
+        : state.playlists.find((p) => String(p.id) === String(state.editingPlaylistId));
+      if (!playlist) return;
+
+      const id = isCreate ? null : state.editingPlaylistId;
+      const root = document.querySelector(
+        `[data-page="${isCreate ? "create-playlist" : "edit-playlist"}"]`
+      );
+      if (!root) return;
+
+      const commitField = (field, value) => {
+        if (isCreate) {
+          playlist[field] = value;
+          return;
+        }
+        if (field === "name") window.favoritesPlaylists.renamePlaylist(id, value);
+        else if (field === "description") window.favoritesPlaylists.updateDesc(id, value);
+        else playlist[field] = value;
+      };
+
+      const commitTags = (tags) => {
+        if (isCreate) { playlist.tags = tags; return; }
+        window.favoritesPlaylists.updateTags(id, tags);
+      };
+
+      const commitOrder = (songs) => {
+        if (isCreate) { playlist.songs = songs; this.ui.render(); return; }
+        window.favoritesPlaylists.reorderSongs(id, songs);
+        this.ui.render();
+      };
+
+      const removeAt = (index) => {
+        const songId = playlist.songs[index];
+        const song = state.getSongById(songId);
+        if (isCreate) {
+          const next = [...playlist.songs];
+          next.splice(index, 1);
+          playlist.songs = next;
+          this.ui.render();
+          return;
+        }
+        if (song) {
+          window.favoritesPlaylists.removeSongFromPlaylist(id, songId);
+        } else {
+          const next = [...playlist.songs];
+          next.splice(index, 1);
+          window.favoritesPlaylists.reorderSongs(id, next);
+          this.ui.render();
+        }
+      };
+
+      const nameInput = root.querySelector("#edit-pl-name, #create-pl-name");
+      const descInput = root.querySelector("#edit-pl-desc, #create-pl-desc");
+      const tagWrap   = root.querySelector("#edit-pl-tags, #create-pl-tags");
+      const list      = root.querySelector("#edit-playlist-songs, #create-playlist-songs");
+
+      if (nameInput) {
+        nameInput.addEventListener("input", () => {
+          playlist.name = nameInput.value;
+          if (isCreate) {
+            const doneBtn = root.querySelector(".edit-playlist-done");
+            if (doneBtn) doneBtn.disabled = !nameInput.value.trim();
+          }
+        });
+        nameInput.addEventListener("change", () => commitField("name", nameInput.value));
+      }
+
+      if (descInput) {
+        descInput.addEventListener("input", () => { playlist.description = descInput.value; });
+        descInput.addEventListener("change", () => commitField("description", descInput.value));
+      }
+
+      if (tagWrap) {
+        const input = tagWrap.querySelector(".edit-playlist-tag-input");
+        input?.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          const raw = input.value.trim();
+          if (!raw) return;
+          const vals = raw.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+          const tags = [...(playlist.tags || [])];
+          vals.forEach((value) => {
+            if (!tags.includes(value) && tags.length < 8) tags.push(value);
+          });
+          input.value = "";
+          commitTags(tags);
+          this.ui.render();
+        });
+        tagWrap.addEventListener("click", (e) => {
+          const btn = e.target.closest(".edit-playlist-tag-remove");
+          if (!btn) return;
+          const tag = btn.dataset.tag;
+          const tags = (playlist.tags || []).filter((t) => t !== tag);
+          commitTags(tags);
+          this.ui.render();
+        });
+      }
+
+      root.querySelectorAll("[data-action]").forEach((btn) => {
+        if (btn.dataset.action === "remove-song") return;
+
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const action = btn.dataset.action;
+
+          switch (action) {
+            case "back":
+              state.draftPlaylist = null;
+              this.ui.navigate("playlists");
+              break;
+
+            case "done":
+              this.ui.navigate("playlists");
+              break;
+
+            case "create": {
+              const draft = state.draftPlaylist;
+              if (!draft || !draft.name.trim()) return;
+              const newId = (crypto?.randomUUID?.() ?? `pl_${Date.now()}`);
+              state.playlists.unshift({
+                id: newId,
+                name: draft.name.trim(),
+                description: (draft.description || "").trim(),
+                tags: [...(draft.tags || [])],
+                songs: [...draft.songs],
+                coverUrl: draft.coverUrl || null,
+              });
+              state.persist?.();
+              state.draftPlaylist = null;
+              state.selectedPlaylistName = null;
+              state.showToast?.("Playlist created");
+              this.ui.navigate("playlists");
+              break;
+            }
+
+            case "delete-playlist":
+              window.favoritesPlaylists._confirmDelete(id);
+              break;
+
+            case "shuffle-play": {
+              const queue = isCreate
+                ? (playlist.songs || []).map((sid) => state.getSongById(sid)).filter(Boolean)
+                : state.buildPlaylistQueue(id);
+              if (queue.length) {
+                const shuffled = Utils.shuffle(queue);
+                this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "playlist");
+              }
+              break;
+            }
+
+            case "add-songs":
+              this.ui.navigate("library");
+              break;
+
+            case "change-cover":
+              break;
+          }
+        });
       });
-      mainContent.addEventListener("dblclick", (e) => {
-        const el = e.target.closest(".album-cover-wrap[data-artist-id][data-album-id]");
-        if (!el) return;
-        const { artistId, albumId } = el.dataset;
-        if (!artistId || !albumId) return;
-        Utils.albumQueue(artistId, albumId).then((queue) => {
+
+      if (list) {
+        let dragIdx = null;
+        list.querySelectorAll(".edit-playlist-song-row").forEach((row) => {
+          row.addEventListener("dragstart", (e) => {
+            dragIdx = parseInt(row.dataset.index, 10);
+            row.classList.add("dragging");
+            e.dataTransfer.effectAllowed = "move";
+            try { e.dataTransfer.setData("text/plain", String(dragIdx)); } catch {}
+          });
+          row.addEventListener("dragend", () => {
+            row.classList.remove("dragging");
+            list.querySelectorAll(".edit-playlist-song-row")
+                .forEach((r) => r.classList.remove("drop-target"));
+            dragIdx = null;
+          });
+          row.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            list.querySelectorAll(".edit-playlist-song-row")
+                .forEach((r) => r.classList.remove("drop-target"));
+            row.classList.add("drop-target");
+          });
+          row.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const targetIdx = parseInt(row.dataset.index, 10);
+            if (dragIdx === null || isNaN(targetIdx) || dragIdx === targetIdx) return;
+            const newOrder = [...playlist.songs];
+            const [moved] = newOrder.splice(dragIdx, 1);
+            newOrder.splice(targetIdx, 0, moved);
+            commitOrder(newOrder);
+          });
+        });
+
+        list.addEventListener("click", (e) => {
+          const btn = e.target.closest('[data-action="remove-song"]');
+          if (!btn) return;
+          e.stopPropagation();
+          removeAt(parseInt(btn.dataset.index, 10));
+        });
+      }
+    },
+
+    // attachContentEvents: original logic preserved.
+    attachContentEvents: () => {
+      window.heartManager?.prune();
+      window.heartManager?.bindAll(document);
+
+      const mainContent = document.getElementById("main-content");
+      if (mainContent && !mainContent.artistClicksBound) {
+        mainContent.artistClicksBound = true;
+        mainContent.addEventListener("click", (e) => {
+          const el = e.target.closest("[data-artist-id]");
+          if (!el) return;
+          const artistId = el.dataset.artistId;
+          const albumId = el.dataset.albumId || null;
+          e.stopPropagation();
+          this.ui.navigate("artist", artistId, albumId);
+        });
+        mainContent.addEventListener("dblclick", (e) => {
+          const el = e.target.closest(".album-cover-wrap[data-artist-id][data-album-id]");
+          if (!el) return;
+          const { artistId, albumId } = el.dataset;
+          if (!artistId || !albumId) return;
+          Utils.albumQueue(artistId, albumId).then((queue) => {
+            if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
+          });
+        });
+      }
+
+      document.querySelectorAll('[data-action="add-album-to-playlist"]').forEach((el) => {
+        el.addEventListener("click", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const album = this.ui.state.getAlbumById(el.dataset.albumId);
+          if (album && album._discographyOnly) {
+            await window.MusicStore.loadAlbum(album.artistId, album.id).catch(() => null);
+          }
+          const fresh = this.ui.state.getAlbumById(el.dataset.albumId);
+          if (!fresh?.songs?.length) return;
+          const firstSong = fresh.songs[0];
+          window.favoritesPlaylists?.addToPlaylistModal?.(firstSong);
+        });
+      });
+
+      document.querySelectorAll('[data-action="add-album-to-queue"]').forEach((el) => {
+        el.addEventListener("click", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const albumId = el.dataset.albumId;
+          const stub = this.ui.state.getAlbumById(albumId);
+          if (!stub) return;
+          const album = await window.MusicStore.loadAlbum(stub.artistId, albumId).catch(() => null);
+          if (!album?.songs?.length) return;
+          const queue = await Utils.albumQueue(album.artistId, albumId);
+          const currentQueue = this.ui.state.queue || [];
+          this.ui.state.queue = [...currentQueue, ...queue];
+          if (this.ui.state.currentSong) {
+            this.ui.state.queueIndex = this.ui.state.queue.findIndex((s) => s.id == this.ui.state.currentSong.id);
+          }
+          this.ui.state.showToast(`Added ${queue.length} song${queue.length === 1 ? "" : "s"} to queue`);
+        });
+      });
+
+      document.querySelectorAll("[data-song-id]").forEach((el) => {
+        el.addEventListener("dblclick", async (e) => {
+          if (e.target.closest(".downloadBtn")) return;
+          const songId = el.dataset.songId;
+          let song = this.ui.state.getSongById(songId);
+
+          if (!song && el.dataset.context) {
+            const ctx = JSON.parse(el.dataset.context);
+            await window.MusicStore.loadAlbum(ctx.artistId, ctx.albumId).catch(() => null);
+            song = this.ui.state.getSongById(songId);
+          }
+          if (!song) return;
+
+          if (el.dataset.context) {
+            const ctx = JSON.parse(el.dataset.context);
+            const queue = await Utils.albumQueue(ctx.artistId, ctx.albumId);
+            if (queue.length) {
+              const start = queue.find((s) => IdUtils.norm(s.id) === IdUtils.norm(songId)) || queue[0];
+              this.ui.audioPlayer.playSong(start, queue, true, "album");
+              return;
+            }
+          }
+          if (el.dataset.playlistId) {
+            const queue = this.ui.state.buildPlaylistQueue(el.dataset.playlistId);
+            if (queue.length) {
+              const startSong = queue.find((s) => IdUtils.norm(s.id) === IdUtils.norm(songId)) || queue[0];
+              this.ui.audioPlayer.playSong(startSong, queue, true, "playlist");
+              return;
+            }
+          }
+          this.ui.audioPlayer.playSong(song, null, true, el.dataset.playSource || null);
+        });
+      });
+
+      document.querySelectorAll("[data-play-album]").forEach((el) => {
+        el.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          if (e.detail > 1) return;
+          const data = JSON.parse(el.dataset.playAlbum);
+          const queue = await Utils.albumQueue(data.artistId, data.albumId);
           if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
         });
       });
-    }
 
-    document.querySelectorAll('[data-action="add-album-to-playlist"]').forEach((el) => {
-      el.addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const album = this.ui.state.getAlbumById(el.dataset.albumId);
-        if (album && album._discographyOnly) {
-          await window.MusicStore.loadAlbum(album.artistId, album.id).catch(() => null);
-        }
-        const fresh = this.ui.state.getAlbumById(el.dataset.albumId);
-        if (!fresh?.songs?.length) return;
-        const firstSong = fresh.songs[0];
-        window.favoritesPlaylists?.addToPlaylistModal?.(firstSong);
-      });
-    });
-
-    document.querySelectorAll('[data-action="add-album-to-queue"]').forEach((el) => {
-      el.addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const albumId = el.dataset.albumId;
-        const stub = this.ui.state.getAlbumById(albumId);
-        if (!stub) return;
-        const album = await window.MusicStore.loadAlbum(stub.artistId, albumId).catch(() => null);
-        if (!album?.songs?.length) return;
-        const queue = await Utils.albumQueue(album.artistId, albumId);
-        const currentQueue = this.ui.state.queue || [];
-        this.ui.state.queue = [...currentQueue, ...queue];
-        if (this.ui.state.currentSong) {
-          this.ui.state.queueIndex = this.ui.state.queue.findIndex((s) => s.id == this.ui.state.currentSong.id);
-        }
-        this.ui.state.showToast(`Added ${queue.length} song${queue.length === 1 ? "" : "s"} to queue`);
-      });
-    });
-
-    document.querySelectorAll("[data-song-id]").forEach((el) => {
-      el.addEventListener("dblclick", async (e) => {
-        if (e.target.closest(".downloadBtn")) return;
-        const songId = el.dataset.songId;
-        let song = this.ui.state.getSongById(songId);
-
-        if (!song && el.dataset.context) {
-          const ctx = JSON.parse(el.dataset.context);
-          await window.MusicStore.loadAlbum(ctx.artistId, ctx.albumId).catch(() => null);
-          song = this.ui.state.getSongById(songId);
-        }
-        if (!song) return;
-
-        if (el.dataset.context) {
-          const ctx = JSON.parse(el.dataset.context);
-          const queue = await Utils.albumQueue(ctx.artistId, ctx.albumId);
+      document.querySelectorAll("[data-playlist-play]").forEach((el) => {
+        if (el._plPlayBound) return;
+        el._plPlayBound = true;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const queue = this.ui.state.buildPlaylistQueue(el.dataset.playlistPlay);
           if (queue.length) {
-            const start = queue.find((s) => IdUtils.norm(s.id) === IdUtils.norm(songId)) || queue[0];
-            this.ui.audioPlayer.playSong(start, queue, true, "album");
-            return;
-          }
-        }
-        if (el.dataset.playlistId) {
-          const queue = this.ui.state.buildPlaylistQueue(el.dataset.playlistId);
-          if (queue.length) {
-            const startSong = queue.find((s) => IdUtils.norm(s.id) === IdUtils.norm(songId)) || queue[0];
-            this.ui.audioPlayer.playSong(startSong, queue, true, "playlist");
-            return;
-          }
-        }
-        this.ui.audioPlayer.playSong(song, null, true, el.dataset.playSource || null);
-      });
-    });
-
-    document.querySelectorAll("[data-play-album]").forEach((el) => {
-      el.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        if (e.detail > 1) return;
-        const data = JSON.parse(el.dataset.playAlbum);
-        const queue = await Utils.albumQueue(data.artistId, data.albumId);
-        if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
-      });
-    });
-
-    document.querySelectorAll("[data-playlist-play]").forEach((el) => {
-      if (el._plPlayBound) return;
-      el._plPlayBound = true;
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const queue = this.ui.state.buildPlaylistQueue(el.dataset.playlistPlay);
-        if (queue.length) {
-          this.ui.audioPlayer.playSong(queue[0], queue, true, "playlist");
-          this.ui.state.showToast("Playing playlist");
-        } else {
-          this.ui.state.showToast("Playlist is empty");
-        }
-      });
-    });
-
-    document.querySelectorAll("[data-playlist-view]").forEach((el) => {
-      if (el._plViewBound) return;
-      el._plViewBound = true;
-      el.addEventListener("click", () => {
-        const playlist = this.ui.state.playlists.find((p) => p.name === el.dataset.playlistView);
-        if (!playlist) return;
-        this.ui.navigator.goPlaylist(playlist.id);
-      });
-    });
-
-    document.querySelectorAll("[data-playlist-shuffle]").forEach((el) => {
-      if (el._plShuffleBound) return;
-      el._plShuffleBound = true;
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const queue = this.ui.state.buildPlaylistQueue(el.dataset.playlistShuffle);
-        if (queue.length) {
-          const shuffled = Utils.shuffle(queue);
-          this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "playlist");
-          this.ui.state.showToast("Shuffling playlist");
-        } else {
-          this.ui.state.showToast("Playlist is empty");
-        }
-      });
-    });
-
-    document.querySelectorAll("[data-more-song]").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.showSongMenu(el.dataset.moreSong, e);
-      });
-    });
-
-    document.querySelectorAll(".add-to-playlist-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const song = this.ui.state.getSongById(btn.dataset.songId);
-        if (song) this.ui.favorites.addToPlaylistModal(song);
-      });
-    });
-
-    document.querySelectorAll(".artist-name-pill").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const artistId = el.dataset.artistId;
-        if (artistId) this.showArtistPopover(artistId, e);
-      });
-    });
-
-    document.querySelectorAll('[data-album-id][data-dynamic="true"]').forEach((el) => {
-      el.addEventListener("click", () => {
-        const artistId = IdUtils.norm(el.dataset.artistId);
-        const albumId = IdUtils.norm(el.dataset.albumId);
-        if (artistId && albumId) this.ui.navigate("artist", artistId, albumId);
-      });
-    });
-
-    if (this.ui.state.currentPage === "playlists") {
-      const createPlBtn = document.getElementById("create-playlist-btn");
-      if (createPlBtn && !createPlBtn._hasListener) {
-        createPlBtn._hasListener = true;
-        createPlBtn.addEventListener("click", () => this.ui.createPlaylist());
-      }
-
-      document.querySelectorAll(".playlist-name-input, .playlist-description-input").forEach((el) => {
-        el.addEventListener("input", (e) => {
-          const playlist = this.ui.state.playlists.find((p) => p.id === e.target.dataset.playlistId);
-          if (playlist) {
-            playlist[e.target.dataset.field] = e.target.value;
-            this.ui.state.persist();
+            this.ui.audioPlayer.playSong(queue[0], queue, true, "playlist");
+            this.ui.state.showToast("Playing playlist");
+          } else {
+            this.ui.state.showToast("Playlist is empty");
           }
         });
       });
 
-      document.querySelectorAll(".tag-input").forEach((input) => {
-        input.addEventListener("keydown", (e) => {
-          if (e.key !== "Enter" || !e.target.value.trim()) return;
-          e.preventDefault();
-          const playlist = this.ui.state.playlists.find((p) => p.id === e.target.dataset.playlistId);
+      document.querySelectorAll("[data-playlist-view]").forEach((el) => {
+        if (el._plViewBound) return;
+        el._plViewBound = true;
+        el.addEventListener("click", () => {
+          const playlist = this.ui.state.playlists.find((p) => p.name === el.dataset.playlistView);
           if (!playlist) return;
-          const newTag = e.target.value.trim();
-          if (!playlist.tags) playlist.tags = [];
-          if (playlist.tags.includes(newTag)) return;
-          playlist.tags.push(newTag);
-          this.ui.state.persist();
+          this.ui.navigator.goPlaylist(playlist.id);
+        });
+      });
 
-          const chip = document.createElement("span");
-          chip.className = "tag-chip animate-fadeIn";
-          chip.style.background = "rgba(var(--bg-interactive))";
-          const safeTag = newTag.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-          chip.innerHTML = `${safeTag} <button class="remove-tag-btn" data-tag="${safeTag}">×</button>`;
-          e.target.closest(".tags-container").insertBefore(chip, e.target);
-          chip.querySelector(".remove-tag-btn").addEventListener("click", (ce) => {
-            ce.stopPropagation();
-            playlist.tags = playlist.tags.filter((t) => t !== ce.target.dataset.tag);
-            this.ui.state.persist();
-            chip.remove();
+      document.querySelectorAll("[data-playlist-shuffle]").forEach((el) => {
+        if (el._plShuffleBound) return;
+        el._plShuffleBound = true;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const queue = this.ui.state.buildPlaylistQueue(el.dataset.playlistShuffle);
+          if (queue.length) {
+            const shuffled = Utils.shuffle(queue);
+            this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "playlist");
+            this.ui.state.showToast("Shuffling playlist");
+          } else {
+            this.ui.state.showToast("Playlist is empty");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-more-song]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.showSongMenu(el.dataset.moreSong, e);
+        });
+      });
+
+      document.querySelectorAll(".add-to-playlist-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const song = this.ui.state.getSongById(btn.dataset.songId);
+          if (song) this.ui.favorites.addToPlaylistModal(song);
+        });
+      });
+
+      document.querySelectorAll(".artist-name-pill").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const artistId = el.dataset.artistId;
+          if (artistId) this.showArtistPopover(artistId, e);
+        });
+      });
+
+      document.querySelectorAll('[data-album-id][data-dynamic="true"]').forEach((el) => {
+        el.addEventListener("click", () => {
+          const artistId = IdUtils.norm(el.dataset.artistId);
+          const albumId = IdUtils.norm(el.dataset.albumId);
+          if (artistId && albumId) this.ui.navigate("artist", artistId, albumId);
+        });
+      });
+
+      if (this.ui.state.currentPage === "playlists") {
+        const createPlBtn = document.getElementById("create-playlist-btn");
+        if (createPlBtn && !createPlBtn._hasListener) {
+          createPlBtn._hasListener = true;
+          createPlBtn.addEventListener("click", () => this.ui.createPlaylist());
+        }
+
+        document.querySelectorAll(".playlist-name-input, .playlist-description-input").forEach((el) => {
+          el.addEventListener("input", (e) => {
+            const playlist = this.ui.state.playlists.find((p) => p.id === e.target.dataset.playlistId);
+            if (playlist) {
+              playlist[e.target.dataset.field] = e.target.value;
+              this.ui.state.persist();
+            }
           });
-          e.target.value = "";
         });
-      });
 
-      document.querySelectorAll(".remove-tag-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const plId = e.target.closest(".tags-container").dataset.playlistId;
-          const playlist = this.ui.state.playlists.find((p) => p.id === plId);
-          if (playlist?.tags) {
-            playlist.tags = playlist.tags.filter((t) => t !== e.target.dataset.tag);
+        document.querySelectorAll(".tag-input").forEach((input) => {
+          input.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" || !e.target.value.trim()) return;
+            e.preventDefault();
+            const playlist = this.ui.state.playlists.find((p) => p.id === e.target.dataset.playlistId);
+            if (!playlist) return;
+            const newTag = e.target.value.trim();
+            if (!playlist.tags) playlist.tags = [];
+            if (playlist.tags.includes(newTag)) return;
+            playlist.tags.push(newTag);
             this.ui.state.persist();
-            e.target.closest(".tag-chip").remove();
-          }
+
+            const chip = document.createElement("span");
+            chip.className = "tag-chip animate-fadeIn";
+            chip.style.background = "rgba(var(--bg-interactive))";
+            const safeTag = newTag.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            chip.innerHTML = `${safeTag} <button class="remove-tag-btn" data-tag="${safeTag}">×</button>`;
+            e.target.closest(".tags-container").insertBefore(chip, e.target);
+            chip.querySelector(".remove-tag-btn").addEventListener("click", (ce) => {
+              ce.stopPropagation();
+              playlist.tags = playlist.tags.filter((t) => t !== ce.target.dataset.tag);
+              this.ui.state.persist();
+              chip.remove();
+            });
+            e.target.value = "";
+          });
         });
-      });
 
-      document.querySelectorAll(".remove-from-playlist-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const playlist = this.ui.state.playlists.find((p) => p.id === btn.dataset.playlistId);
-          if (playlist) {
-            playlist.songs = playlist.songs.filter((sid) => String(sid) !== String(btn.dataset.songId));
-            this.ui.state.persist();
-            btn.closest(".song-row").remove();
-          }
+        document.querySelectorAll(".remove-tag-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const plId = e.target.closest(".tags-container").dataset.playlistId;
+            const playlist = this.ui.state.playlists.find((p) => p.id === plId);
+            if (playlist?.tags) {
+              playlist.tags = playlist.tags.filter((t) => t !== e.target.dataset.tag);
+              this.ui.state.persist();
+              e.target.closest(".tag-chip").remove();
+            }
+          });
         });
-      });
 
-      document.querySelectorAll(".share-playlist-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const playlist = this.ui.state.playlists.find((p) => p.id === btn.dataset.playlistId);
-          if (!playlist) return;
-          const shareText = `Playlist: ${playlist.name}\n${playlist.songs.length} songs\n${playlist.description || ""}`;
-          if (navigator.share) navigator.share({ title: playlist.name, text: shareText });
-          else navigator.clipboard?.writeText(shareText).then(() => this.ui.state.showToast("Playlist copied to clipboard"));
+        document.querySelectorAll(".remove-from-playlist-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const playlist = this.ui.state.playlists.find((p) => p.id === btn.dataset.playlistId);
+            if (playlist) {
+              playlist.songs = playlist.songs.filter((sid) => String(sid) !== String(btn.dataset.songId));
+              this.ui.state.persist();
+              btn.closest(".song-row").remove();
+            }
+          });
         });
-      });
-    }
 
-    if (this.ui.state.currentPage === "editPlaylist") {
-      this.attachPlaylistEditorEvents("editPlaylist");
-    } else if (this.ui.state.currentPage === "createPlaylist") {
-      this.attachPlaylistEditorEvents("createPlaylist");
-    }
-
-    document.querySelectorAll("[data-hover-action]").forEach((btn) => {
-      btn.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        const action = btn.dataset.hoverAction;
-        const { artistId, albumId, playlistId } = btn.dataset;
-        const state = this.ui.state;
-
-        switch (action) {
-          case "play-album": {
-            const queue = await Utils.albumQueue(artistId, albumId);
-            if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
-            break;
-          }
-          case "shuffle-album": {
-            const queue = await Utils.albumQueue(artistId, albumId);
-            if (queue.length) {
-              const shuffled = Utils.shuffle(queue);
-              this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "album");
-            }
-            break;
-          }
-          case "favorite-album": {
-            await window.heartManager?.toggle("album", albumId);
-            break;
-          }
-          case "album-playlist": {
-            const stub = state.getAlbumById(albumId);
-            if (!stub) break;
-            const album = await window.MusicStore.loadAlbum(stub.artistId, albumId).catch(() => null);
-            if (album?.songs?.length) window.favoritesPlaylists?.addToPlaylistModal?.(album.songs[0]);
-            break;
-          }
-          case "view-artist": this.ui.navigate("artist", artistId); break;
-          case "play-artist": {
-            const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
-            if (artist?.albums?.length) {
-              const queue = await Utils.albumQueue(artistId, artist.albums[0].id);
-              if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
-            }
-            break;
-          }
-          case "favorite-artist": {
-            await window.heartManager?.toggle("artist", artistId);
-            break;
-          }
-          case "play-playlist": {
-            const queue = state.buildPlaylistQueue(playlistId);
-            if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "playlist");
-            break;
-          }
-          case "shuffle-playlist": {
-            const queue = state.buildPlaylistQueue(playlistId);
-            if (queue.length) {
-              const shuffled = Utils.shuffle(queue);
-              this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "playlist");
-            }
-            break;
-          }
-          case "edit-playlist": this.ui.editPlaylist(playlistId); break;
-          case "share-playlist": {
-            const playlist = state.playlists.find((p) => String(p.id) === String(playlistId));
+        document.querySelectorAll(".share-playlist-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const playlist = this.ui.state.playlists.find((p) => p.id === btn.dataset.playlistId);
             if (!playlist) return;
             const shareText = `Playlist: ${playlist.name}\n${playlist.songs.length} songs\n${playlist.description || ""}`;
             if (navigator.share) navigator.share({ title: playlist.name, text: shareText });
-            else if (navigator.clipboard?.writeText) {
-              navigator.clipboard.writeText(shareText).then(() => state.showToast("Playlist copied to clipboard"));
+            else navigator.clipboard?.writeText(shareText).then(() => this.ui.state.showToast("Playlist copied to clipboard"));
+          });
+        });
+      }
+
+      if (this.ui.state.currentPage === "editPlaylist") {
+        this.attachPlaylistEditorEvents("editPlaylist");
+      } else if (this.ui.state.currentPage === "createPlaylist") {
+        this.attachPlaylistEditorEvents("createPlaylist");
+      }
+
+      document.querySelectorAll("[data-hover-action]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const action = btn.dataset.hoverAction;
+          const { artistId, albumId, playlistId } = btn.dataset;
+          const state = this.ui.state;
+
+          switch (action) {
+            case "play-album": {
+              const queue = await Utils.albumQueue(artistId, albumId);
+              if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
+              break;
             }
-            break;
+            case "shuffle-album": {
+              const queue = await Utils.albumQueue(artistId, albumId);
+              if (queue.length) {
+                const shuffled = Utils.shuffle(queue);
+                this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "album");
+              }
+              break;
+            }
+            case "favorite-album": {
+              await window.heartManager?.toggle("album", albumId);
+              break;
+            }
+            case "album-playlist": {
+              const stub = state.getAlbumById(albumId);
+              if (!stub) break;
+              const album = await window.MusicStore.loadAlbum(stub.artistId, albumId).catch(() => null);
+              if (album?.songs?.length) window.favoritesPlaylists?.addToPlaylistModal?.(album.songs[0]);
+              break;
+            }
+            case "view-artist": this.ui.navigate("artist", artistId); break;
+            case "play-artist": {
+              const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
+              if (artist?.albums?.length) {
+                const queue = await Utils.albumQueue(artistId, artist.albums[0].id);
+                if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
+              }
+              break;
+            }
+            case "favorite-artist": {
+              await window.heartManager?.toggle("artist", artistId);
+              break;
+            }
+            case "play-playlist": {
+              const queue = state.buildPlaylistQueue(playlistId);
+              if (queue.length) this.ui.audioPlayer.playSong(queue[0], queue, true, "playlist");
+              break;
+            }
+            case "shuffle-playlist": {
+              const queue = state.buildPlaylistQueue(playlistId);
+              if (queue.length) {
+                const shuffled = Utils.shuffle(queue);
+                this.ui.audioPlayer.playSong(shuffled[0], shuffled, true, "playlist");
+              }
+              break;
+            }
+            case "edit-playlist": this.ui.editPlaylist(playlistId); break;
+            case "share-playlist": {
+              const playlist = state.playlists.find((p) => String(p.id) === String(playlistId));
+              if (!playlist) return;
+              const shareText = `Playlist: ${playlist.name}\n${playlist.songs.length} songs\n${playlist.description || ""}`;
+              if (navigator.share) navigator.share({ title: playlist.name, text: shareText });
+              else if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(shareText).then(() => state.showToast("Playlist copied to clipboard"));
+              }
+              break;
+            }
           }
-        }
+        });
       });
-    });
 
-    this.attachHeartEvents();
+      this.attachHeartEvents();
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      if (btn._tabBound) return;
-      btn._tabBound = true;
-      btn.addEventListener("click", () => {
-        this.ui.refreshFavoritesContent(btn.dataset.tab);
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        if (btn._tabBound) return;
+        btn._tabBound = true;
+        btn.addEventListener("click", () => {
+          this.ui.refreshFavoritesContent(btn.dataset.tab);
+        });
       });
-    });
 
-    window.saveToLibraryDrawer?.refreshSavedBadges?.();
-    window.offlineCache?.badgeRows?.();
+      window.saveToLibraryDrawer?.refreshSavedBadges?.();
+      window.offlineCache?.badgeRows?.();
+    },
+  };
+
+  // Compatibility: flat method names still delegate to their original implementations.
+  setupHeartButton(...args) {
+    return this.events.setupHeartButton(...args);
+  }
+  attachPlaylistEditorEvents(...args) {
+    return this.events.attachPlaylistEditorEvents(...args);
+  }
+  attachContentEvents(...args) {
+    return this.events.attachContentEvents(...args);
   }
 }
 
