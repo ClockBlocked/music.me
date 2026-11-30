@@ -139,12 +139,6 @@ class PopupsManager {
     if (tooltips) this.enableTooltips();
   }
 
-
-
-
-
-
-
   // ----------------------------------------------
   // Keyboard / reposition
   // ----------------------------------------------
@@ -159,12 +153,6 @@ class PopupsManager {
   // ----------------------------------------------
   // Factories
   // ----------------------------------------------
-
-
-
-
-
-
 
   // ----------------------------------------------
   // Toast
@@ -958,10 +946,6 @@ class PopupsBase {
   reposition() {}
 }
 //---------------------------------------------------------------------
-
-
-
-
 
 // ───────────  Modal  ────────── • • •
 class PopupsModal extends PopupsBase {
@@ -1792,11 +1776,6 @@ class PopupsToast extends PopupsBase {
   }
 }
 
-
-
-
-
-
 // ───────────  Favorites  ────────── • • •
 class HeartStore {
   constructor(favoritesPlaylists, state) {
@@ -1804,10 +1783,6 @@ class HeartStore {
     this.state = state;
     this.localOverrides = new Map();
   }
-
-
-
-
 
   // CONTROLS: related responsibilities.
   controls = {
@@ -2088,14 +2063,6 @@ class HeartButtonManager {
     ].join(",");
   }
 
-
-
-
-
-
-
-
-
   // EVENTS: related responsibilities.
   events = {
     // bindAll
@@ -2263,22 +2230,9 @@ class FavoritesPlaylistsManager {
   // Playlists — CRUD
   // ----------------------------------------------
 
-
-
-
-
-
-
-
-
   // ----------------------------------------------
   // Playlist UI helpers
   // ----------------------------------------------
-
-
-
-
-
 
   // FAVORITES: related responsibilities.
   favorites = {
