@@ -2056,69 +2056,127 @@ class HeartButtonManager {
     ].join(",");
   }
 
-  bindAll(root = document) {
-    if (root instanceof HTMLElement && root.matches?.(HeartButtonManager.SELECTOR)) {
-      this.bindOne(root);
-    }
-    const els = root.querySelectorAll ? root.querySelectorAll(HeartButtonManager.SELECTOR) : [];
-    els.forEach((el) => this.bindOne(el));
-  }
 
-  bindOne(el) {
-    const info = HeartButtonManager.describe(el);
-    if (!info || info.id == null || info.id === "") return;
 
-    const existing = this.instances.get(el);
-    if (existing) {
-      if (existing.type === info.type && existing.id === String(info.id)) {
-        existing.sync();
-        return;
+
+
+
+
+
+
+  // EVENTS: related responsibilities.
+  events = {
+    // bindAll
+    bindAll: (root = document) => {
+      if (root instanceof HTMLElement && root.matches?.(HeartButtonManager.SELECTOR)) {
+        this.bindOne(root);
       }
-      existing.destroy();
-    }
+      const els = root.querySelectorAll ? root.querySelectorAll(HeartButtonManager.SELECTOR) : [];
+      els.forEach((el) => this.bindOne(el));
+    },
 
-    this.instances.set(el, new HeartButton(el, info.type, info.id, this));
+    // bindOne
+    bindOne: (el) => {
+      const info = HeartButtonManager.describe(el);
+      if (!info || info.id == null || info.id === "") return;
+
+      const existing = this.instances.get(el);
+      if (existing) {
+        if (existing.type === info.type && existing.id === String(info.id)) {
+          existing.sync();
+          return;
+        }
+        existing.destroy();
+      }
+
+      this.instances.set(el, new HeartButton(el, info.type, info.id, this));
+    },
+  };
+
+  // SYNC: related responsibilities.
+  sync = {
+    // syncEntity
+    syncEntity: (type, id) => {
+      for (const hb of this.instances.values()) {
+        if (hb.type === type && hb.id === id) hb.sync();
+      }
+    },
+
+    // syncAll
+    syncAll: () => {
+      for (const hb of this.instances.values()) hb.sync();
+    },
+
+    // prune
+    prune: () => {
+      for (const hb of [...this.instances.values()]) {
+        if (!hb.el.isConnected) hb.destroy();
+      }
+    },
+  };
+
+  // CONTROLS: related responsibilities.
+  controls = {
+    // toggle
+    toggle: async (type, id) => {
+      const sid = String(id);
+      const next = !this.store.is(type, sid);
+      await this.store.set(type, sid, next);
+    },
+
+    // notify
+    notify: (type, id) => {
+      window.dispatchEvent(
+        new CustomEvent("mybeats:favorites-changed", { detail: { type, id: String(id) } })
+      );
+    },
+
+    // set
+    set: async (type, id, value) => {
+      await this.store.set(type, id, value);
+      this.notify(type, id);
+    },
+  };
+
+  // LIFECYCLE: related responsibilities.
+  lifecycle = {
+    // destroy
+    destroy: () => {
+      this._observer.disconnect();
+      window.removeEventListener("mybeats:favorites-changed", this._onFavoritesChanged);
+      for (const hb of [...this.instances.values()]) hb.destroy();
+      this.instances.clear();
+      this._pending.clear();
+    },
+  };
+
+  // Retain existing public calls until all consumers migrate.
+  bindAll(...args) {
+    return this.events.bindAll(...args);
   }
-
-  syncEntity(type, id) {
-    for (const hb of this.instances.values()) {
-      if (hb.type === type && hb.id === id) hb.sync();
-    }
+  bindOne(...args) {
+    return this.events.bindOne(...args);
   }
-
-  syncAll() {
-    for (const hb of this.instances.values()) hb.sync();
+  syncEntity(...args) {
+    return this.sync.syncEntity(...args);
   }
-
-  async toggle(type, id) {
-    const sid = String(id);
-    const next = !this.store.is(type, sid);
-    await this.store.set(type, sid, next);
+  syncAll(...args) {
+    return this.sync.syncAll(...args);
   }
-
-  notify(type, id) {
-    window.dispatchEvent(
-      new CustomEvent("mybeats:favorites-changed", { detail: { type, id: String(id) } })
-    );
+  prune(...args) {
+    return this.sync.prune(...args);
   }
-
-  prune() {
-    for (const hb of [...this.instances.values()]) {
-      if (!hb.el.isConnected) hb.destroy();
-    }
+  async toggle(...args) {
+    return this.controls.toggle(...args);
   }
-
-  destroy() {
-    this._observer.disconnect();
-    window.removeEventListener("mybeats:favorites-changed", this._onFavoritesChanged);
-    for (const hb of [...this.instances.values()]) hb.destroy();
-    this.instances.clear();
-    this._pending.clear();
+  notify(...args) {
+    return this.controls.notify(...args);
   }
-
-  async set(type, id, value) {
-    await this.store.set(type, id, value);
-    this.notify(type, id);
+  async set(...args) {
+    return this.controls.set(...args);
+  }
+  destroy(...args) {
+    return this.lifecycle.destroy(...args);
   }
 }
 class FavoritesPlaylistsManager {
