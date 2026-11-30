@@ -610,210 +610,306 @@ class MediaSessionManager {
     document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
-  updatePlaybackState() {
-    if (!this.supported) return;
-    navigator.mediaSession.playbackState = this.audio.paused ? "paused" : "playing";
-  }
-  updatePositionState() {
-    if (!this.supported) return;
-    if (!("setPositionState" in navigator.mediaSession)) return;
 
-    const duration = this.audio.duration;
-    const position = this.audio.currentTime;
-    const rate = this.audio.playbackRate;
 
-    if (!this.isValidPosition(duration, position, rate)) return;
 
-    try {
-      navigator.mediaSession.setPositionState({
-        duration,
-        playbackRate: rate,
-        position: Math.min(position, duration),
-      });
-    } catch (err) {
-      console.warn(`${MEDIA_SESSION_LOG_PREFIX} setPositionState failed:`, err);
-    }
-  }
-  seekTo(position) {
-    const duration = this.audio.duration;
-    if (!Number.isFinite(duration)) return;
-    this.audio.currentTime = Math.min(duration, Math.max(0, position));
-  }
 
-  imageCompiler(artwork) {
-    if (!artwork) return [];
-    if (typeof artwork !== "object") return [];
+  // SYNC: cohesive behavior and related operations.
+  sync = {
+    // updatePlaybackState: original logic preserved.
+    updatePlaybackState: () => {
+      if (!this.supported) return;
+      navigator.mediaSession.playbackState = this.audio.paused ? "paused" : "playing";
+    },
 
-    return MEDIA_SESSION_ARTWORK_SIZES.map((size) => {
-      const src = artwork[size];
-      if (!src) return null;
-      return { src, sizes: `${size}x${size}` };
-    }).filter(Boolean);
-  }
-  buildMetadata(song) {
-    return {
-      title: song.title || song.name || "Unknown Title",
-      artist: song.artist || song.artistName || "Unknown Artist",
-      album: song.album || song.albumName || "",
-      artwork: this.imageCompiler(song.artwork),
-    };
-  }
-  reapplyMetadata() {
-    if (!this.supported || !this.pendingMetadata) return;
-    if (navigator.mediaSession.metadata) return;
+    // updatePositionState: original logic preserved.
+    updatePositionState: () => {
+      if (!this.supported) return;
+      if (!("setPositionState" in navigator.mediaSession)) return;
 
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata(this.pendingMetadata);
-    } catch (err) {
-      console.warn(`${MEDIA_SESSION_LOG_PREFIX} Re-apply failed:`, err);
-    }
-  }
-  updateMetadata(songData) {
-    if (!this.supported) return;
+      const duration = this.audio.duration;
+      const position = this.audio.currentTime;
+      const rate = this.audio.playbackRate;
 
-    if (!songData) {
-      this.clearMetadata();
-      return;
-    }
-
-    const song = this.resolveSong(songData);
-    const metadata = this.buildMetadata(song);
-    this.pendingMetadata = metadata;
-
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata(metadata);
-    } catch (err) {
-      console.warn(`${MEDIA_SESSION_LOG_PREFIX} Metadata with artwork failed:`, err);
+      if (!this.isValidPosition(duration, position, rate)) return;
 
       try {
-        const fallbackMetadata = {
-          title: metadata.title,
-          artist: metadata.artist,
-          album: metadata.album,
-        };
-        navigator.mediaSession.metadata = new MediaMetadata(fallbackMetadata);
-        this.pendingMetadata = { ...fallbackMetadata, artwork: [] };
-      } catch (fallbackErr) {
-        console.error(`${MEDIA_SESSION_LOG_PREFIX} Metadata failed entirely:`, fallbackErr);
+        navigator.mediaSession.setPositionState({
+          duration,
+          playbackRate: rate,
+          position: Math.min(position, duration),
+        });
+      } catch (err) {
+        console.warn(`${MEDIA_SESSION_LOG_PREFIX} setPositionState failed:`, err);
+      }
+    },
+
+    // seekTo: original logic preserved.
+    seekTo: (position) => {
+      const duration = this.audio.duration;
+      if (!Number.isFinite(duration)) return;
+      this.audio.currentTime = Math.min(duration, Math.max(0, position));
+    },
+  };
+
+  // METADATA: cohesive behavior and related operations.
+  metadata = {
+    // imageCompiler: original logic preserved.
+    imageCompiler: (artwork) => {
+      if (!artwork) return [];
+      if (typeof artwork !== "object") return [];
+
+      return MEDIA_SESSION_ARTWORK_SIZES.map((size) => {
+        const src = artwork[size];
+        if (!src) return null;
+        return { src, sizes: `${size}x${size}` };
+      }).filter(Boolean);
+    },
+
+    // buildMetadata: original logic preserved.
+    buildMetadata: (song) => {
+      return {
+        title: song.title || song.name || "Unknown Title",
+        artist: song.artist || song.artistName || "Unknown Artist",
+        album: song.album || song.albumName || "",
+        artwork: this.imageCompiler(song.artwork),
+      };
+    },
+
+    // reapplyMetadata: original logic preserved.
+    reapplyMetadata: () => {
+      if (!this.supported || !this.pendingMetadata) return;
+      if (navigator.mediaSession.metadata) return;
+
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata(this.pendingMetadata);
+      } catch (err) {
+        console.warn(`${MEDIA_SESSION_LOG_PREFIX} Re-apply failed:`, err);
+      }
+    },
+
+    // updateMetadata: original logic preserved.
+    updateMetadata: (songData) => {
+      if (!this.supported) return;
+
+      if (!songData) {
+        this.clearMetadata();
         return;
       }
-    }
 
-    this.updatePlaybackState();
-    this.updatePositionState();
-  }
-  clearMetadata() {
-    if (!this.supported) return;
+      const song = this.resolveSong(songData);
+      const metadata = this.buildMetadata(song);
+      this.pendingMetadata = metadata;
 
-    this.pendingMetadata = null;
-    navigator.mediaSession.metadata = null;
-    navigator.mediaSession.playbackState = "none";
-
-    if (!("setPositionState" in navigator.mediaSession)) return;
-
-    try {
-      navigator.mediaSession.setPositionState();
-    } catch (err) {
-      console.warn(`${MEDIA_SESSION_LOG_PREFIX} clearMetadata setPositionState failed:`, err);
-    }
-  }
-
-  isSupported() {
-    return (
-      typeof navigator !== "undefined" &&
-      "mediaSession" in navigator &&
-      typeof window !== "undefined" &&
-      typeof window.MediaMetadata === "function"
-    );
-  }
-  isValidPosition(duration, position, rate) {
-    return (
-      Number.isFinite(duration) &&
-      duration > 0 &&
-      Number.isFinite(position) &&
-      position >= 0 &&
-      Number.isFinite(rate) &&
-      rate > 0
-    );
-  }
-  detectMimeType(url) {
-    const path = url.split("?")[0].split("#")[0].toLowerCase();
-
-    if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
-    if (path.endsWith(".png")) return "image/png";
-    if (path.endsWith(".webp")) return "image/webp";
-    if (path.endsWith(".avif")) return "image/avif";
-    if (path.endsWith(".gif")) return "image/gif";
-    if (path.endsWith(".svg")) return "image/svg+xml";
-
-    return null;
-  }
-  resolveSong(song) {
-    if (song.title && song.artist && song.artwork) return song;
-    const enriched = this.state?.getSongById?.(song.id);
-    return enriched ? { ...song, ...enriched } : song;
-  }
-
-  setupActions() {
-    const ms = navigator.mediaSession;
-    if (!ms) return;
-
-    const safeHandler = (action, handler) => {
       try {
-        ms.setActionHandler(action, handler);
-      } catch {
-        console.warn(`${MEDIA_SESSION_LOG_PREFIX} Action not supported:`, action);
+        navigator.mediaSession.metadata = new MediaMetadata(metadata);
+      } catch (err) {
+        console.warn(`${MEDIA_SESSION_LOG_PREFIX} Metadata with artwork failed:`, err);
+
+        try {
+          const fallbackMetadata = {
+            title: metadata.title,
+            artist: metadata.artist,
+            album: metadata.album,
+          };
+          navigator.mediaSession.metadata = new MediaMetadata(fallbackMetadata);
+          this.pendingMetadata = { ...fallbackMetadata, artwork: [] };
+        } catch (fallbackErr) {
+          console.error(`${MEDIA_SESSION_LOG_PREFIX} Metadata failed entirely:`, fallbackErr);
+          return;
+        }
       }
-    };
 
-    const seekBy = (delta) => {
-      this.seekTo(this.audio.currentTime + delta);
-    };
+      this.updatePlaybackState();
+      this.updatePositionState();
+    },
 
-    safeHandler("play", () => this.audioPlayer.togglePlay?.());
-    safeHandler("pause", () => this.audioPlayer.togglePlay?.());
-    safeHandler("previoustrack", () => this.audioPlayer.skipBack?.());
-    safeHandler("nexttrack", () => this.audioPlayer.skipForward?.());
+    // clearMetadata: original logic preserved.
+    clearMetadata: () => {
+      if (!this.supported) return;
 
-    safeHandler("seekbackward", (details) => {
-      const offset = details?.seekOffset ?? MEDIA_SESSION_DEFAULT_SEEK_OFFSET;
-      seekBy(-offset);
-    });
+      this.pendingMetadata = null;
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = "none";
 
-    safeHandler("seekforward", (details) => {
-      const offset = details?.seekOffset ?? MEDIA_SESSION_DEFAULT_SEEK_OFFSET;
-      seekBy(offset);
-    });
+      if (!("setPositionState" in navigator.mediaSession)) return;
 
-    safeHandler("seekto", (details) => {
-      if (details?.seekTime == null) return;
-      this.seekTo(details.seekTime);
-    });
+      try {
+        navigator.mediaSession.setPositionState();
+      } catch (err) {
+        console.warn(`${MEDIA_SESSION_LOG_PREFIX} clearMetadata setPositionState failed:`, err);
+      }
+    },
+  };
 
-    safeHandler("stop", () => {
-      this.audio.pause();
-      this.audio.currentTime = 0;
-      this.state.isPlaying = false;
+  // UTILS: cohesive behavior and related operations.
+  utils = {
+    // isSupported: original logic preserved.
+    isSupported: () => {
+      return (
+        typeof navigator !== "undefined" &&
+        "mediaSession" in navigator &&
+        typeof window !== "undefined" &&
+        typeof window.MediaMetadata === "function"
+      );
+    },
+
+    // isValidPosition: original logic preserved.
+    isValidPosition: (duration, position, rate) => {
+      return (
+        Number.isFinite(duration) &&
+        duration > 0 &&
+        Number.isFinite(position) &&
+        position >= 0 &&
+        Number.isFinite(rate) &&
+        rate > 0
+      );
+    },
+
+    // detectMimeType: original logic preserved.
+    detectMimeType: (url) => {
+      const path = url.split("?")[0].split("#")[0].toLowerCase();
+
+      if (path.endsWith(".jpg") || path.endsWith(".jpeg")) return "image/jpeg";
+      if (path.endsWith(".png")) return "image/png";
+      if (path.endsWith(".webp")) return "image/webp";
+      if (path.endsWith(".avif")) return "image/avif";
+      if (path.endsWith(".gif")) return "image/gif";
+      if (path.endsWith(".svg")) return "image/svg+xml";
+
+      return null;
+    },
+
+    // resolveSong: original logic preserved.
+    resolveSong: (song) => {
+      if (song.title && song.artist && song.artwork) return song;
+      const enriched = this.state?.getSongById?.(song.id);
+      return enriched ? { ...song, ...enriched } : song;
+    },
+  };
+
+  // EVENTS: cohesive behavior and related operations.
+  events = {
+    // setupActions: original logic preserved.
+    setupActions: () => {
+      const ms = navigator.mediaSession;
+      if (!ms) return;
+
+      const safeHandler = (action, handler) => {
+        try {
+          ms.setActionHandler(action, handler);
+        } catch {
+          console.warn(`${MEDIA_SESSION_LOG_PREFIX} Action not supported:`, action);
+        }
+      };
+
+      const seekBy = (delta) => {
+        this.seekTo(this.audio.currentTime + delta);
+      };
+
+      safeHandler("play", () => this.audioPlayer.togglePlay?.());
+      safeHandler("pause", () => this.audioPlayer.togglePlay?.());
+      safeHandler("previoustrack", () => this.audioPlayer.skipBack?.());
+      safeHandler("nexttrack", () => this.audioPlayer.skipForward?.());
+
+      safeHandler("seekbackward", (details) => {
+        const offset = details?.seekOffset ?? MEDIA_SESSION_DEFAULT_SEEK_OFFSET;
+        seekBy(-offset);
+      });
+
+      safeHandler("seekforward", (details) => {
+        const offset = details?.seekOffset ?? MEDIA_SESSION_DEFAULT_SEEK_OFFSET;
+        seekBy(offset);
+      });
+
+      safeHandler("seekto", (details) => {
+        if (details?.seekTime == null) return;
+        this.seekTo(details.seekTime);
+      });
+
+      safeHandler("stop", () => {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+        this.state.isPlaying = false;
+        this.clearMetadata();
+      });
+    },
+
+    // attachAudio: original logic preserved.
+    attachAudio: () => {
+      for (const [eventName, handler] of this.audioListeners) {
+        this.audio.addEventListener(eventName, handler);
+      }
+    },
+
+    // detachAudio: original logic preserved.
+    detachAudio: () => {
+      for (const [eventName, handler] of this.audioListeners) {
+        this.audio.removeEventListener(eventName, handler);
+      }
+    },
+  };
+
+  // LIFECYCLE: cohesive behavior and related operations.
+  lifecycle = {
+    // destroy: original logic preserved.
+    destroy: () => {
+      if (!this.supported) return;
+
+      this.detachAudio();
+      document.removeEventListener("visibilitychange", this.onVisibilityChange);
       this.clearMetadata();
-    });
-  }
-  attachAudio() {
-    for (const [eventName, handler] of this.audioListeners) {
-      this.audio.addEventListener(eventName, handler);
-    }
-  }
+    },
+  };
 
-  detachAudio() {
-    for (const [eventName, handler] of this.audioListeners) {
-      this.audio.removeEventListener(eventName, handler);
-    }
+  // Compatibility: flat method names still delegate to their original implementations.
+  updatePlaybackState(...args) {
+    return this.sync.updatePlaybackState(...args);
   }
-  destroy() {
-    if (!this.supported) return;
-
-    this.detachAudio();
-    document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    this.clearMetadata();
+  updatePositionState(...args) {
+    return this.sync.updatePositionState(...args);
+  }
+  seekTo(...args) {
+    return this.sync.seekTo(...args);
+  }
+  imageCompiler(...args) {
+    return this.metadata.imageCompiler(...args);
+  }
+  buildMetadata(...args) {
+    return this.metadata.buildMetadata(...args);
+  }
+  reapplyMetadata(...args) {
+    return this.metadata.reapplyMetadata(...args);
+  }
+  updateMetadata(...args) {
+    return this.metadata.updateMetadata(...args);
+  }
+  clearMetadata(...args) {
+    return this.metadata.clearMetadata(...args);
+  }
+  isSupported(...args) {
+    return this.utils.isSupported(...args);
+  }
+  isValidPosition(...args) {
+    return this.utils.isValidPosition(...args);
+  }
+  detectMimeType(...args) {
+    return this.utils.detectMimeType(...args);
+  }
+  resolveSong(...args) {
+    return this.utils.resolveSong(...args);
+  }
+  setupActions(...args) {
+    return this.events.setupActions(...args);
+  }
+  attachAudio(...args) {
+    return this.events.attachAudio(...args);
+  }
+  detachAudio(...args) {
+    return this.events.detachAudio(...args);
+  }
+  destroy(...args) {
+    return this.lifecycle.destroy(...args);
   }
 }
 
