@@ -729,135 +729,172 @@
     // ----------------------------------------------
     // Public API
     // ----------------------------------------------
-    toggle(song) {
-      if (this.isActive) return this.close();
-      return this.open(song || this.ui.state.currentSong);
-    }
 
-    async open(song) {
-      if (!song || this.busy) return;
 
-      const wrapper = document.getElementById("album-wrapper");
-      if (!wrapper) return;
 
-      this.busy = true;
-      wrapper.classList.add("video-mode", "is-loading");
-      wrapper.innerHTML = `<div class="video-loading"><div class="spnr-circle"></div><span>Finding music video...</span></div>`;
-
-      let result = null;
-      let err = null;
-
-      try {
-        result = await this.service.findMusicVideo(song);
-      } catch (e) {
-        err = e;
-      }
-
-      if (!result) {
-        wrapper.classList.remove("is-loading");
-
-        const msg = err ? Utils.esc(err.message) : "No matching video found.";
-        wrapper.innerHTML = `
-          <div class="video-error">
-            <p class="video-error-title">Video unavailable</p>
-            <p class="video-error-msg">${msg}</p>
-            <p class="video-error-hint">Add a YouTube Data API key in Settings → YouTube to enable video search.</p>
-            <div class="video-error-actions">
-              <button type="button" class="dsheet-btn ghost" data-video-retry>Try again</button>
-              <button type="button" class="dsheet-btn ghost" data-video-close>Back to artwork</button>
-            </div>
-          </div>`;
-
-        wrapper
-          .querySelector("[data-video-retry]")
-          ?.addEventListener("click", () => {
-            this.busy = false;
-            this.open(song);
-          });
-
-        wrapper
-          .querySelector("[data-video-close]")
-          ?.addEventListener("click", () => {
-            this.busy = false;
-            this.restoreArtwork();
-            this.updateDrawerUI();
-          });
-
-        this.busy = false;
-        return;
-      }
-
-      this.activeVideoId = result.videoId;
-      this.ui.state.isVideoOpen = true;
-      this.ui.state.videoInfo = {
-        videoId: result.videoId,
-        title: result.title,
-        channel: result.channel,
-      };
-      this.updateDrawerUI();
-
-      // Pause the audio track while the video plays.
-      if (this.ui.state.isPlaying) this.ui.audioPlayer.togglePlay();
-
-      wrapper.classList.remove("is-loading");
-      wrapper.innerHTML = `<div class="yt-player-host" id="yt-player-host"></div>`;
-
-      const host = wrapper.querySelector("#yt-player-host");
-      this.player = await this.service.createPlayer(host, result.videoId, { autoplay: true });
-      this.busy = false;
-    }
-
-    close({ resumeAudio = true } = {}) {
-      this.service.destroyPlayer();
-      this.player = null;
-      this.activeVideoId = null;
-      this.ui.state.isVideoOpen = false;
-      this.ui.state.videoInfo = null;
-      this.busy = false;
-
-      this.restoreArtwork();
-      this.updateDrawerUI();
-
-      if (resumeAudio && this.ui.state.currentSong && !this.ui.state.isPlaying) {
-        this.ui.audioPlayer.togglePlay();
-      }
-    }
-
-    onSongChange() {
-      if (this.isActive) this.close({ resumeAudio: false });
-      else this.updateDrawerUI();
-    }
 
     // ----------------------------------------------
     // Internal UI sync
     // ----------------------------------------------
-    restoreArtwork() {
-      const wrapper = document.getElementById("album-wrapper");
-      if (!wrapper) return;
 
-      const song = this.ui.state.currentSong;
-      wrapper.classList.remove("video-mode", "is-loading");
+    // CONTROLS: original behavior, organized together.
+    controls = {
+      // toggle
+      toggle: (song) => {
+        if (this.isActive) return this.close();
+        return this.open(song || this.ui.state.currentSong);
+      },
 
-      if (!song) {
-        wrapper.innerHTML = "";
-        return;
-      }
+      // open
+      open: async (song) => {
+        if (!song || this.busy) return;
 
-      wrapper.innerHTML = `<img src="${Utils.esc(song.coverUrl)}" alt="${Utils.esc(song.title)}" class="album-art">`;
+        const wrapper = document.getElementById("album-wrapper");
+        if (!wrapper) return;
+
+        this.busy = true;
+        wrapper.classList.add("video-mode", "is-loading");
+        wrapper.innerHTML = `<div class="video-loading"><div class="spnr-circle"></div><span>Finding music video...</span></div>`;
+
+        let result = null;
+        let err = null;
+
+        try {
+          result = await this.service.findMusicVideo(song);
+        } catch (e) {
+          err = e;
+        }
+
+        if (!result) {
+          wrapper.classList.remove("is-loading");
+
+          const msg = err ? Utils.esc(err.message) : "No matching video found.";
+          wrapper.innerHTML = `
+            <div class="video-error">
+              <p class="video-error-title">Video unavailable</p>
+              <p class="video-error-msg">${msg}</p>
+              <p class="video-error-hint">Add a YouTube Data API key in Settings → YouTube to enable video search.</p>
+              <div class="video-error-actions">
+                <button type="button" class="dsheet-btn ghost" data-video-retry>Try again</button>
+                <button type="button" class="dsheet-btn ghost" data-video-close>Back to artwork</button>
+              </div>
+            </div>`;
+
+          wrapper
+            .querySelector("[data-video-retry]")
+            ?.addEventListener("click", () => {
+              this.busy = false;
+              this.open(song);
+            });
+
+          wrapper
+            .querySelector("[data-video-close]")
+            ?.addEventListener("click", () => {
+              this.busy = false;
+              this.restoreArtwork();
+              this.updateDrawerUI();
+            });
+
+          this.busy = false;
+          return;
+        }
+
+        this.activeVideoId = result.videoId;
+        this.ui.state.isVideoOpen = true;
+        this.ui.state.videoInfo = {
+          videoId: result.videoId,
+          title: result.title,
+          channel: result.channel,
+        };
+        this.updateDrawerUI();
+
+        // Pause the audio track while the video plays.
+        if (this.ui.state.isPlaying) this.ui.audioPlayer.togglePlay();
+
+        wrapper.classList.remove("is-loading");
+        wrapper.innerHTML = `<div class="yt-player-host" id="yt-player-host"></div>`;
+
+        const host = wrapper.querySelector("#yt-player-host");
+        this.player = await this.service.createPlayer(host, result.videoId, { autoplay: true });
+        this.busy = false;
+      },
+
+      // close
+      close: ({ resumeAudio = true } = {}) => {
+        this.service.destroyPlayer();
+        this.player = null;
+        this.activeVideoId = null;
+        this.ui.state.isVideoOpen = false;
+        this.ui.state.videoInfo = null;
+        this.busy = false;
+
+        this.restoreArtwork();
+        this.updateDrawerUI();
+
+        if (resumeAudio && this.ui.state.currentSong && !this.ui.state.isPlaying) {
+          this.ui.audioPlayer.togglePlay();
+        }
+      },
+    };
+
+    // SYNC: original behavior, organized together.
+    sync = {
+      // onSongChange
+      onSongChange: () => {
+        if (this.isActive) this.close({ resumeAudio: false });
+        else this.updateDrawerUI();
+      },
+
+      // restoreArtwork
+      restoreArtwork: () => {
+        const wrapper = document.getElementById("album-wrapper");
+        if (!wrapper) return;
+
+        const song = this.ui.state.currentSong;
+        wrapper.classList.remove("video-mode", "is-loading");
+
+        if (!song) {
+          wrapper.innerHTML = "";
+          return;
+        }
+
+        wrapper.innerHTML = `<img src="${Utils.esc(song.coverUrl)}" alt="${Utils.esc(song.title)}" class="album-art">`;
+      },
+
+      // updateDrawerUI
+      updateDrawerUI: () => {
+        const btn = document.getElementById("video-btn");
+        if (btn) {
+          const active = this.isActive;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("title", active ? "Listen to Audio" : "Watch Video");
+          btn.setAttribute("aria-label", active ? "Listen to Audio" : "Watch Video");
+          btn.innerHTML = active ? Icons.player.play(18) : videoSvg;
+        }
+
+        const wrapper = document.getElementById("album-wrapper");
+        if (wrapper) wrapper.classList.toggle("video-mode", this.isActive);
+      },
+    };
+
+    // Preserve original method names for all callers.
+    toggle(...args) {
+      return this.controls.toggle(...args);
     }
-
-    updateDrawerUI() {
-      const btn = document.getElementById("video-btn");
-      if (btn) {
-        const active = this.isActive;
-        btn.classList.toggle("active", active);
-        btn.setAttribute("title", active ? "Listen to Audio" : "Watch Video");
-        btn.setAttribute("aria-label", active ? "Listen to Audio" : "Watch Video");
-        btn.innerHTML = active ? Icons.player.play(18) : videoSvg;
-      }
-
-      const wrapper = document.getElementById("album-wrapper");
-      if (wrapper) wrapper.classList.toggle("video-mode", this.isActive);
+    async open(...args) {
+      return this.controls.open(...args);
+    }
+    close(...args) {
+      return this.controls.close(...args);
+    }
+    onSongChange(...args) {
+      return this.sync.onSongChange(...args);
+    }
+    restoreArtwork(...args) {
+      return this.sync.restoreArtwork(...args);
+    }
+    updateDrawerUI(...args) {
+      return this.sync.updateDrawerUI(...args);
     }
   }
 
