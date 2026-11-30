@@ -343,7 +343,6 @@ class ColorExtractor {
 
   // COLORS: organized original implementations.
   colors = {
-    // extract
     extract: async (imageUrl) => {
       if (!imageUrl) return { ...this.defaultColors };
       if (this.cache.has(imageUrl)) return this.cache.get(imageUrl);
@@ -360,7 +359,6 @@ class ColorExtractor {
       }
     },
 
-    // dominantColors
     dominantColors: (pixelData) => {
       const colorMap = new Map();
 
@@ -393,7 +391,6 @@ class ColorExtractor {
       return this.buildScheme(palette);
     },
 
-    // buildScheme
     buildScheme: (palette) => {
       if (!palette.length) return { ...this.defaultColors };
 
@@ -427,7 +424,6 @@ class ColorExtractor {
 
   // IMAGES: organized original implementations.
   images = {
-    // loadImage
     loadImage: (url) => {
       return new Promise((resolve, reject) => {
         const img = new Image();
@@ -438,7 +434,6 @@ class ColorExtractor {
       });
     },
 
-    // getPixels
     getPixels: (img) => {
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -462,7 +457,6 @@ class ColorExtractor {
 
   // SYNC: organized original implementations.
   sync = {
-    // applyPlayer
     applyPlayer: (colors) => {
       const root = document.documentElement;
       root.style.setProperty("--borderPrimary", colors.primary);
@@ -482,13 +476,11 @@ class ColorExtractor {
 
   // UTILS: organized original implementations.
   utils = {
-    // hslToRgbString
     hslToRgbString: ({ h, s, l }) => {
       const rgb = this.hslToRgb(h, s, l);
       return `${rgb.r} ${rgb.g} ${rgb.b}`;
     },
 
-    // hslToRgb
     hslToRgb: (h, s, l) => {
       h = ((h % 360) + 360) % 360;
       s /= 100;
@@ -513,7 +505,6 @@ class ColorExtractor {
       };
     },
 
-    // rgbToHsl
     rgbToHsl: ({ r, g, b }) => {
       r /= 255;
       g /= 255;
@@ -549,14 +540,12 @@ class ColorExtractor {
       };
     },
 
-    // mixBlack
     mixBlack: (rgbString, ratio) => {
       const [r, g, b] = rgbString.split(" ").map(Number);
       if (isNaN(r)) return rgbString;
       return `${Math.round(r * (1 - ratio))} ${Math.round(g * (1 - ratio))} ${Math.round(b * (1 - ratio))}`;
     },
 
-    // toRgba
     toRgba: (rgbString, alpha) => {
       const [r, g, b] = rgbString.split(" ").map(Number);
       if (isNaN(r)) return `rgba(0,0,0,${alpha})`;
@@ -565,39 +554,17 @@ class ColorExtractor {
   };
 
   // Existing method names continue to work.
-  async extract(...args) {
-    return this.colors.extract(...args);
-  }
-  dominantColors(...args) {
-    return this.colors.dominantColors(...args);
-  }
-  buildScheme(...args) {
-    return this.colors.buildScheme(...args);
-  }
-  loadImage(...args) {
-    return this.images.loadImage(...args);
-  }
-  getPixels(...args) {
-    return this.images.getPixels(...args);
-  }
-  applyPlayer(...args) {
-    return this.sync.applyPlayer(...args);
-  }
-  hslToRgbString(...args) {
-    return this.utils.hslToRgbString(...args);
-  }
-  hslToRgb(...args) {
-    return this.utils.hslToRgb(...args);
-  }
-  rgbToHsl(...args) {
-    return this.utils.rgbToHsl(...args);
-  }
-  mixBlack(...args) {
-    return this.utils.mixBlack(...args);
-  }
-  toRgba(...args) {
-    return this.utils.toRgba(...args);
-  }
+  async extract(...args) { return this.colors.extract(...args); }
+  dominantColors(...args) { return this.colors.dominantColors(...args); }
+  buildScheme(...args) { return this.colors.buildScheme(...args); }
+  loadImage(...args) { return this.images.loadImage(...args); }
+  getPixels(...args) { return this.images.getPixels(...args); }
+  applyPlayer(...args) { return this.sync.applyPlayer(...args); }
+  hslToRgbString(...args) { return this.utils.hslToRgbString(...args); }
+  hslToRgb(...args) { return this.utils.hslToRgb(...args); }
+  rgbToHsl(...args) { return this.utils.rgbToHsl(...args); }
+  mixBlack(...args) { return this.utils.mixBlack(...args); }
+  toRgba(...args) { return this.utils.toRgba(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -675,7 +642,6 @@ class PersistenceManager {
 
   // LIFECYCLE: organized original implementations.
   lifecycle = {
-    // restore
     restore: () => {
       if (this.hasRestored) return;
       this.hasRestored = true;
@@ -746,7 +712,6 @@ class PersistenceManager {
       }
     },
 
-    // bind
     bind: () => {
       const audio = this.audioPlayer.audio;
 
@@ -779,7 +744,6 @@ class PersistenceManager {
 
   // STORAGE: organized original implementations.
   storage = {
-    // save
     save: (immediate = false) => {
       if (!this.state.currentSong) return;
 
@@ -822,7 +786,6 @@ class PersistenceManager {
       }
     },
 
-    // saveTime
     saveTime: () => {
       if (this.audioPlayer.audio) {
         localStorage.setItem(
@@ -832,7 +795,6 @@ class PersistenceManager {
       }
     },
 
-    // saveVolume
     saveVolume: () => {
       localStorage.setItem(
         PersistenceManager.STORAGE_KEYS.VOLUME,
@@ -848,7 +810,6 @@ class PersistenceManager {
       );
     },
 
-    // saveMode
     saveMode: () => {
       localStorage.setItem(
         PersistenceManager.STORAGE_KEYS.REPEAT_MODE,
@@ -863,7 +824,6 @@ class PersistenceManager {
 
   // UTILS: organized original implementations.
   utils = {
-    // wrap
     wrap: (methodName, afterHook) => {
       const original = this.audioPlayer[methodName];
       if (typeof original !== "function") return;
@@ -876,27 +836,13 @@ class PersistenceManager {
   };
 
   // Existing method names continue to work.
-  restore(...args) {
-    return this.lifecycle.restore(...args);
-  }
-  bind(...args) {
-    return this.lifecycle.bind(...args);
-  }
-  save(...args) {
-    return this.storage.save(...args);
-  }
-  saveTime(...args) {
-    return this.storage.saveTime(...args);
-  }
-  saveVolume(...args) {
-    return this.storage.saveVolume(...args);
-  }
-  saveMode(...args) {
-    return this.storage.saveMode(...args);
-  }
-  wrap(...args) {
-    return this.utils.wrap(...args);
-  }
+  restore(...args) { return this.lifecycle.restore(...args); }
+  bind(...args) { return this.lifecycle.bind(...args); }
+  save(...args) { return this.storage.save(...args); }
+  saveTime(...args) { return this.storage.saveTime(...args); }
+  saveVolume(...args) { return this.storage.saveVolume(...args); }
+  saveMode(...args) { return this.storage.saveMode(...args); }
+  wrap(...args) { return this.utils.wrap(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
