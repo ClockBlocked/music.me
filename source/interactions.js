@@ -139,625 +139,759 @@ class PopupsManager {
     if (tooltips) this.enableTooltips();
   }
 
-  register(popup) {
-    if (this.destroyed) return;
-    this.active.add(popup);
-    this.stack.push(popup);
-  }
 
-  unregister(popup) {
-    if (this.destroyed) return;
-    this.active.delete(popup);
-    const idx = this.stack.indexOf(popup);
-    if (idx >= 0) this.stack.splice(idx, 1);
-  }
 
-  closeType(type) {
-    [...this.stack].reverse().forEach((popup) => {
-      if (popup.type === type && popup.isOpen) popup.hide();
-    });
-  }
 
-  closeAll() {
-    [...this.stack].reverse().forEach((popup) => {
-      if (popup.isOpen) popup.hide();
-    });
-  }
 
-  cleanup() {
-    this.closeAll();
-  }
 
-  destroy() {
-    if (this.destroyed) return;
-    this.destroyed = true;
-
-    // Force-destroy every popup synchronously so nothing is left in the DOM.
-    for (const popup of [...this.stack]) {
-      try { popup.destroy(); } catch (e) { console.error(e); }
-    }
-    this.stack.length = 0;
-    this.active.clear();
-
-    if (this._scrollRaf) {
-      cancelAnimationFrame(this._scrollRaf);
-      this._scrollRaf = null;
-    }
-
-    document.removeEventListener("keydown", this.keyHandler, true);
-    window.removeEventListener("resize", this.resizeHandler);
-    window.removeEventListener("scroll", this.scrollHandler, true);
-
-    if (this.tooltipsEnabled) {
-      document.removeEventListener("mouseenter", this.tooltipEnterHandler, true);
-      this.tooltipsEnabled = false;
-    }
-
-    if (this.toastContainer) {
-      if (this._onToastEnter) this.toastContainer.removeEventListener("mouseenter", this._onToastEnter);
-      if (this._onToastLeave) this.toastContainer.removeEventListener("mouseleave", this._onToastLeave);
-    }
-  }
 
   // ----------------------------------------------
   // Keyboard / reposition
   // ----------------------------------------------
-  onKeyDown(e) {
-    if (e.key !== "Escape") return;
-    for (let i = this.stack.length - 1; i >= 0; i--) {
-      const popup = this.stack[i];
-      if (!popup.isOpen) continue;
-      if (popup.type === "toast") continue;     // toasts handle their own Esc
-      if (popup.escClosable === false) continue;
-      e.preventDefault();
-      e.stopPropagation();
-      popup.hide();
-      break;
-    }
-  }
 
-  _scheduleReposition() {
-    if (this._scrollRaf) return;
-    this._scrollRaf = requestAnimationFrame(() => {
-      this._scrollRaf = null;
-      this.repositionPopups();
-    });
-  }
 
-  repositionPopups() {
-    this.active.forEach((popup) => {
-      if (popup.isOpen && typeof popup.reposition === "function") {
-        try { popup.reposition(); } catch (e) { console.error(e); }
-      }
-    });
-  }
 
   // ----------------------------------------------
   // Toast container
   // ----------------------------------------------
-  updateToastStack() {
-    if (!this.toastContainer) return;
-    const toasts = this.toastContainer.querySelectorAll(".popups-toast");
-    toasts.forEach((toast, idx) => toast.setAttribute("data-stack-idx", idx));
-  }
 
-  ensureToastContainer() {
-    if (this.toastContainer) return this.toastContainer;
-    let el = document.getElementById("popups-toast-container");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "popups-toast-container";
-      el.className = "popups-toast-container";
-      document.body.appendChild(el);
-    }
-    this.toastContainer = el;
-    this._onToastEnter = () => el.classList.add("popups-stack-expanded");
-    this._onToastLeave = () => el.classList.remove("popups-stack-expanded");
-    el.addEventListener("mouseenter", this._onToastEnter);
-    el.addEventListener("mouseleave", this._onToastLeave);
-    return el;
-  }
 
   // ----------------------------------------------
   // Factories
   // ----------------------------------------------
-  modal(options) {
-    const popup = new PopupsModal(this, options);
-    popup.show();
-    return popup;
-  }
 
-  dialog(options) {
-    const {
-      title = "",
-      message = "",
-      confirmLabel = "Confirm",
-      cancelLabel = "Cancel",
-      dangerous = false,
-      onConfirm,
-      onCancel,
-      size = "sm",
-    } = options;
 
-    let resolved = false;
 
-    const popup = new PopupsModal(this, {
-      title,
-      size,
-      closable: false,       // no × button — dialogs are explicit
-      escClosable: true,     // Esc = cancel
-      content: `<p class="popups-dialog-message">${PopupsManager.escapeText(message)}</p>`,
-      actions: [
-        { label: cancelLabel, action: "cancel", type: "secondary" },
-        { label: confirmLabel, action: "confirm", type: dangerous ? "danger" : "primary" },
-      ],
-      onAction: (action) => {
-        if (action === "confirm") {
-          resolved = true;
-          if (typeof onConfirm === "function") onConfirm();
-        } else if (action === "cancel") {
-          resolved = true;
-          if (typeof onCancel === "function") onCancel();
-        }
-      },
-      onClose: () => {
-        if (!resolved && typeof onCancel === "function") onCancel();
-      },
-    });
 
-    popup.show();
-    return popup;
-  }
 
-  dropdown(options) {
-    const popup = new PopupsDropdown(this, options);
-    popup.show();
-    return popup;
-  }
 
-  popover(options) {
-    const popup = new PopupsPopover(this, options);
-    popup.show();
-    return popup;
-  }
-
-  tooltip(target, text) {
-    const options = target instanceof HTMLElement ? { target, text } : target;
-    const popup = new PopupsTooltip(this, options);
-    popup.show();
-    return popup;
-  }
-
-  enableTooltips(selector = "[data-tooltip]") {
-    if (this.tooltipsEnabled) return;
-    this.tooltipSelector = selector;
-    document.addEventListener("mouseenter", this.tooltipEnterHandler, true);
-    this.tooltipsEnabled = true;
-  }
-
-  onTooltipEnter(e) {
-    const target = e.target.closest && e.target.closest(this.tooltipSelector);
-    if (!target || target.popupsTooltip) return;
-
-    const text = target.dataset.tooltip;
-    if (!text || !text.trim()) return;
-
-    const tip = new PopupsTooltip(this, { target, text });
-    target.popupsTooltip = tip;
-
-    tip.enterTimer = setTimeout(() => {
-      tip.enterTimer = null;
-      tip.show();
-    }, 250);
-
-    const onLeave = () => {
-      clearTimeout(tip.enterTimer);
-      tip.enterTimer = null;
-      tip.hide();
-      target.removeEventListener("mouseleave", onLeave);
-      target.removeEventListener("mousedown", onLeave);
-      target.removeEventListener("blur", onLeave);
-      target.popupsTooltip = null;
-    };
-
-    target.addEventListener("mouseleave", onLeave, { once: true });
-    target.addEventListener("mousedown", onLeave, { once: true });
-    target.addEventListener("blur", onLeave, { once: true });
-  }
 
   // ----------------------------------------------
   // Toast
   // ----------------------------------------------
-  toast(options) {
-    this.notificationHistory.unshift({
-      id: Date.now() + Math.random(),
-      type: options.type || "info",
-      title: options.title || "",
-      message: options.message || "",
-      timestamp: new Date().toISOString(),
-    });
-    if (this.notificationHistory.length > 50) this.notificationHistory.length = 50;
-
-    const popup = new PopupsToast(this, options);
-    popup.show();
-    return popup;
-  }
 
   // ----------------------------------------------
   // Notification panel
   // ----------------------------------------------
-  showNotificationPanel(anchorEl) {
-    if (!anchorEl || !this.notificationHistory.length) return;
-
-    const pageSize = 8;
-    let currentOffset = 0;
-    let loadMoreTimer = null;
-
-    const buildList = (notifications) => {
-      if (!notifications.length) {
-        return `<div class="notifications-empty">No notifications yet</div>`;
-      }
-      return notifications
-        .map((n) => {
-          const safeType = ["info", "success", "warning", "error"].includes(n.type)
-            ? n.type
-            : "info";
-          return `
-            <div class="notification-item notification-${safeType}">
-              <span class="notification-icon">${PopupsManager.icons[safeType](16)}</span>
-              <div class="notification-content">
-                ${n.title ? `<div class="notification-title">${PopupsManager.escapeText(n.title)}</div>` : ""}
-                <div class="notification-message">${PopupsManager.escapeText(n.message)}</div>
-              </div>
-              <div class="notification-time">${new Date(n.timestamp).toLocaleTimeString()}</div>
-            </div>
-          `;
-        })
-        .join("");
-    };
-
-    const initialSlice = this.notificationHistory.slice(0, pageSize);
-    const hasMore = this.notificationHistory.length > pageSize;
-
-    const renderContent = (notifications, showMore) => `
-      <div class="notifications-popover-wrapper">
-        <div class="notifications-header"><h3>Notifications</h3></div>
-        <div class="notifications-list">${buildList(notifications)}</div>
-        ${
-          showMore
-            ? `
-            <div class="notifications-load-more">
-              <button class="load-more-btn" data-action="load-more">
-              Load earlier
-              </button>
-              
-            <div class="load-more-spinner" style="display:none;">
-              <span class="spinner"></span>
-              Loading…
-            </div>              
-           </div>
-`
-            : ""
-        }
-      </div>
-    `;
-
-    const popover = this.popover({
-      content: renderContent(initialSlice, hasMore),
-      persistentActions: ["load-more"],
-      onAction: (action) => {
-        if (action !== "load-more") return;
-        if (!popover.el) return;
-
-        const loadMoreBtn = popover.el.querySelector(".load-more-btn");
-        const spinner = popover.el.querySelector(".load-more-spinner");
-        if (!loadMoreBtn || !spinner) return;
-
-        loadMoreBtn.style.display = "none";
-        spinner.style.display = "flex";
-
-        loadMoreTimer = setTimeout(() => {
-          loadMoreTimer = null;
-          if (!popover.el) return; // Guard against close during spinner
-
-          currentOffset += pageSize;
-          const allCurrent = this.notificationHistory.slice(0, currentOffset + pageSize);
-          const stillHasMore = this.notificationHistory.length > currentOffset + pageSize;
-
-          const listEl = popover.el.querySelector(".notifications-list");
-          if (listEl) listEl.innerHTML = buildList(allCurrent);
-
-          const loadMoreSection = popover.el.querySelector(".notifications-load-more");
-          if (loadMoreSection) {
-            if (stillHasMore) {
-              loadMoreSection.innerHTML = `<button class="load-more-btn" data-action="load-more">Load earlier</button><div class="load-more-spinner" style="display:none;"><span class="spinner"></span>Loading…</div>`;
-            } else {
-              loadMoreSection.remove();
-            }
-          }
-        }, 1500);
-      },
-    });
-
-    const originalBeforeDestroy = popover.beforeDestroy;
-    popover.beforeDestroy = () => {
-      if (loadMoreTimer) {
-        clearTimeout(loadMoreTimer);
-        loadMoreTimer = null;
-      }
-      if (typeof originalBeforeDestroy === "function") originalBeforeDestroy();
-    };
-
-    const rect = anchorEl.getBoundingClientRect();
-    const rootFontSize =
-      parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const offsetLeft = 7 * rootFontSize;
-    let left = rect.left + rect.width / 2 - offsetLeft;
-
-    const popoverWidth = popover.el.offsetWidth;
-    if (left + popoverWidth > window.innerWidth - 12) {
-      left = window.innerWidth - 12 - popoverWidth;
-    }
-    if (left < 12) left = 12;
-
-    popover.el.style.left = `${left}px`;
-    popover.el.style.top = `${rect.bottom + 8}px`;
-  }
 
   // ----------------------------------------------
   // Fallback clipboard
   // ----------------------------------------------
-  _fallbackCopy(text) {
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.left = "-9999px";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      if (ok) this.toast({ message: "Link copied to clipboard" });
-      else this.toast({ type: "error", message: "Could not copy link" });
-    } catch (e) {
-      this.toast({ type: "error", message: "Could not copy link" });
-    }
-  }
 
   // ----------------------------------------------
   // Song menu
   // ----------------------------------------------
-  showSongMenu(songId, event) {
-    const state = this.ui && this.ui.state;
-    const song =
-      state && typeof state.getSongById === "function" && state.getSongById(songId);
-    if (!song) return null;
-
-    const getIsFav = () =>
-      Boolean(
-        this.ui &&
-          this.ui.favorites &&
-          typeof this.ui.favorites.isSong === "function" &&
-          this.ui.favorites.isSong(songId)
-      );
-
-    const isFav = getIsFav();
-
-    const isCached =
-      window.offlineCache &&
-      typeof window.offlineCache.isCached === "function" &&
-      window.offlineCache.isCached(song);
-
-    const dataAttr = (data) => {
-      if (!data) return "";
-      return Object.entries(data)
-        .map(([key, value]) => `data-${key}="${PopupsManager.escapeAttr(value)}"`)
-        .join(" ");
-    };
-
-    const dropdown = this.dropdown({
-      triggerEvent: event,
-      header: { title: song.title, subtitle: song.artist || "" },
-      persistentActions: ["add-fav"], // ← keeps menu open on favorite toggle
-      groups: [
-        [
-          {
-            action: "add-fav",
-            label: isFav ? "Remove from Favorites" : "Add to Favorites",
-            iconHTML: PopupsManager.icons.heart(16, isFav),
-            style: isFav ? "color:rgb(var(--colorPink))" : "",
-          },
-          {
-            action: "add-playlist",
-            label: "Add to Playlist",
-            iconHTML: PopupsManager.icons.playlistAdd(16),
-          },
-        ],
-        [
-          {
-            action: "copy-link",
-            label: "Copy link",
-            iconHTML: PopupsManager.icons.link(16),
-          },
-          {
-            action: "offline-toggle",
-            label: isCached ? "Remove offline copy" : "Cache for offline",
-            iconHTML: PopupsManager.icons.checkBadge(16),
-          },
-        ],
-        [
-          {
-            action: "view-artist",
-            label: "View Artist",
-            iconHTML: PopupsManager.icons.user(16),
-            data: { artistId: song.artistId },
-          },
-          {
-            action: "view-album",
-            label: "View Album",
-            iconHTML: PopupsManager.icons.album(16),
-            data: { artistId: song.artistId, albumId: song.albumId },
-          },
-        ],
-      ],
-      itemExtraData: dataAttr,
-      onAction: async (action, item) => {
-        if (action === "add-fav" && this.ui && this.ui.favorites) {
-          this.ui.favorites.toggleSong(song);
-        } else if (action === "add-playlist") {
-          if (
-            window.favoritesPlaylists &&
-            typeof window.favoritesPlaylists.addToPlaylistModal === "function"
-          ) {
-            window.favoritesPlaylists.addToPlaylistModal(song);
-          }
-        } else if (action === "view-artist") {
-          if (this.ui && typeof this.ui.navigate === "function") {
-            this.ui.navigate("artist", item?.data?.artistId || song.artistId);
-          }
-        } else if (action === "view-album") {
-          if (this.ui && typeof this.ui.navigate === "function") {
-            this.ui.navigate(
-              "artist",
-              item?.data?.artistId || song.artistId,
-              item?.data?.albumId || song.albumId
-            );
-          }
-        } else if (action === "copy-link") {
-          const url = `${window.location.origin}/artist/${song.artistId}/album/${song.albumId}?song=${song.id}`;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            try {
-              await navigator.clipboard.writeText(url);
-              this.toast({ message: "Link copied to clipboard" });
-            } catch {
-              this._fallbackCopy(url);
-            }
-          } else {
-            this._fallbackCopy(url);
-          }
-        } else if (action === "offline-toggle") {
-          if (!window.offlineCache) return;
-          if (window.offlineCache.isCached && window.offlineCache.isCached(song)) {
-            if (window.offlineCache.removeSong) window.offlineCache.removeSong(song);
-          } else if (window.offlineCache.cacheSong) {
-            window.offlineCache.cacheSong(song);
-          }
-        }
-      },
-    });
-
-    const updateFavoriteOption = () => {
-      if (!dropdown.el || !dropdown.isOpen) return;
-      const favoriteButton = dropdown.el.querySelector('[data-action="add-fav"]');
-      if (!favoriteButton) return;
-
-      const isFavorite = getIsFav();
-      const label = favoriteButton.querySelector(".label");
-      const icon = favoriteButton.querySelector(".icon");
-
-      if (label) {
-        label.textContent = isFavorite
-          ? "Remove from Favorites"
-          : "Add to Favorites";
-      }
-      if (icon) icon.innerHTML = PopupsManager.icons.heart(16, isFavorite);
-      favoriteButton.style.color = isFavorite ? "rgb(var(--colorPink))" : "";
-      favoriteButton.setAttribute("aria-pressed", String(isFavorite));
-    };
-
-    const onFavoritesChanged = (ev) => {
-      const detail = ev.detail || {};
-      if (
-        String(detail.type) === "song" &&
-        String(detail.id) === String(songId)
-      ) {
-        updateFavoriteOption();
-      }
-    };
-
-    window.addEventListener("mybeats:favorites-changed", onFavoritesChanged);
-    dropdown.beforeDestroy = () => {
-      window.removeEventListener("mybeats:favorites-changed", onFavoritesChanged);
-    };
-
-    return dropdown;
-  }
 
   // ----------------------------------------------
   // Artist popover
   // ----------------------------------------------
-  async showArtistPopover(artistId, event) {
-    const state = this.ui && this.ui.state;
-    if (!state) return null;
-    if (!window.MusicStore || typeof window.MusicStore.loadArtist !== "function") {
-      return null;
-    }
+  // LIFECYCLE: related responsibilities.
+  lifecycle = {
+    // register
+    register: (popup) => {
+      if (this.destroyed) return;
+      this.active.add(popup);
+      this.stack.push(popup);
+    },
 
-    const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
-    if (!artist) return null;
+    // unregister
+    unregister: (popup) => {
+      if (this.destroyed) return;
+      this.active.delete(popup);
+      const idx = this.stack.indexOf(popup);
+      if (idx >= 0) this.stack.splice(idx, 1);
+    },
 
-    const albumCount = (artist.albums || []).length;
-    const listeners = artist.monthlyListeners || "24.5K";
-    const topPlays =
-      artist.topSong && artist.topSong.plays ? artist.topSong.plays : "12.3K";
+    // closeType
+    closeType: (type) => {
+      [...this.stack].reverse().forEach((popup) => {
+        if (popup.type === type && popup.isOpen) popup.hide();
+      });
+    },
 
-    const content = `
-      <div class="popover-gradient-border"></div>
-      <div class="popover-content">
-        <div class="popover-header">
-          <div class="popover-avatar-wrapper">
-            <img src="${PopupsManager.escapeAttr(artist.imageUrl || "")}" class="popover-avatar" alt="${PopupsManager.escapeAttr(artist.artist || "")}">
-            <div class="popover-avatar-glow"></div>
-          </div>
-          <div class="popover-title-section">
-            <h3 class="popover-artist-name">${PopupsManager.escapeText(artist.artist || "")}</h3>
-            <span class="popover-genre-badge">${PopupsManager.escapeText(artist.genre || "Artist")}</span>
-          </div>
-        </div>
-        <div class="popover-stats">
-          <div class="popover-stat"><span class="popover-stat-value">${PopupsManager.escapeText(String(albumCount))}</span><span class="popover-stat-label">Albums</span></div>
-          <div class="popover-stat-divider"></div>
-          <div class="popover-stat"><span class="popover-stat-value">${PopupsManager.escapeText(String(listeners))}</span><span class="popover-stat-label">Listeners</span></div>
-          <div class="popover-stat-divider"></div>
-          <div class="popover-stat"><span class="popover-stat-value">${PopupsManager.escapeText(String(topPlays))}</span><span class="popover-stat-label">Plays</span></div>
-        </div>
-        <div class="popups-popover-actions">
-          <button class="popups-action-btn popups-action-primary" data-action="go-artist">${PopupsManager.icons.eye(18)}<span>View Profile</span></button>
-          <button class="popups-action-btn popups-action-secondary" data-action="play-top">${PopupsManager.icons.play(18)}<span>Play Top Hit</span></button>
-        </div>
-        <div class="popover-footer">
-          <div class="popover-waveform"><span></span><span></span><span></span><span></span><span></span></div>
-          <span class="popover-tip">Click outside to close</span>
-        </div>
-      </div>
-    `;
+    // closeAll
+    closeAll: () => {
+      [...this.stack].reverse().forEach((popup) => {
+        if (popup.isOpen) popup.hide();
+      });
+    },
 
-    return this.popover({
-      triggerEvent: event,
-      variant: "artist",
-      size: "artist",
-      content,
-      onAction: async (action) => {
-        if (navigator.vibrate && typeof navigator.vibrate === "function") {
-          navigator.vibrate(20);
+    // cleanup
+    cleanup: () => {
+      this.closeAll();
+    },
+
+    // destroy
+    destroy: () => {
+      if (this.destroyed) return;
+      this.destroyed = true;
+
+      // Force-destroy every popup synchronously so nothing is left in the DOM.
+      for (const popup of [...this.stack]) {
+        try { popup.destroy(); } catch (e) { console.error(e); }
+      }
+      this.stack.length = 0;
+      this.active.clear();
+
+      if (this._scrollRaf) {
+        cancelAnimationFrame(this._scrollRaf);
+        this._scrollRaf = null;
+      }
+
+      document.removeEventListener("keydown", this.keyHandler, true);
+      window.removeEventListener("resize", this.resizeHandler);
+      window.removeEventListener("scroll", this.scrollHandler, true);
+
+      if (this.tooltipsEnabled) {
+        document.removeEventListener("mouseenter", this.tooltipEnterHandler, true);
+        this.tooltipsEnabled = false;
+      }
+
+      if (this.toastContainer) {
+        if (this._onToastEnter) this.toastContainer.removeEventListener("mouseenter", this._onToastEnter);
+        if (this._onToastLeave) this.toastContainer.removeEventListener("mouseleave", this._onToastLeave);
+      }
+    },
+  };
+
+  // EVENTS: related responsibilities.
+  events = {
+    // onKeyDown
+    onKeyDown: (e) => {
+      if (e.key !== "Escape") return;
+      for (let i = this.stack.length - 1; i >= 0; i--) {
+        const popup = this.stack[i];
+        if (!popup.isOpen) continue;
+        if (popup.type === "toast") continue;     // toasts handle their own Esc
+        if (popup.escClosable === false) continue;
+        e.preventDefault();
+        e.stopPropagation();
+        popup.hide();
+        break;
+      }
+    },
+
+    // enableTooltips
+    enableTooltips: (selector = "[data-tooltip]") => {
+      if (this.tooltipsEnabled) return;
+      this.tooltipSelector = selector;
+      document.addEventListener("mouseenter", this.tooltipEnterHandler, true);
+      this.tooltipsEnabled = true;
+    },
+
+    // onTooltipEnter
+    onTooltipEnter: (e) => {
+      const target = e.target.closest && e.target.closest(this.tooltipSelector);
+      if (!target || target.popupsTooltip) return;
+
+      const text = target.dataset.tooltip;
+      if (!text || !text.trim()) return;
+
+      const tip = new PopupsTooltip(this, { target, text });
+      target.popupsTooltip = tip;
+
+      tip.enterTimer = setTimeout(() => {
+        tip.enterTimer = null;
+        tip.show();
+      }, 250);
+
+      const onLeave = () => {
+        clearTimeout(tip.enterTimer);
+        tip.enterTimer = null;
+        tip.hide();
+        target.removeEventListener("mouseleave", onLeave);
+        target.removeEventListener("mousedown", onLeave);
+        target.removeEventListener("blur", onLeave);
+        target.popupsTooltip = null;
+      };
+
+      target.addEventListener("mouseleave", onLeave, { once: true });
+      target.addEventListener("mousedown", onLeave, { once: true });
+      target.addEventListener("blur", onLeave, { once: true });
+    },
+  };
+
+  // LAYOUT: related responsibilities.
+  layout = {
+    // _scheduleReposition
+    _scheduleReposition: () => {
+      if (this._scrollRaf) return;
+      this._scrollRaf = requestAnimationFrame(() => {
+        this._scrollRaf = null;
+        this.repositionPopups();
+      });
+    },
+
+    // repositionPopups
+    repositionPopups: () => {
+      this.active.forEach((popup) => {
+        if (popup.isOpen && typeof popup.reposition === "function") {
+          try { popup.reposition(); } catch (e) { console.error(e); }
         }
+      });
+    },
 
-        if (action === "go-artist") {
-          if (this.ui && typeof this.ui.navigate === "function") {
-            this.ui.navigate("artist", artistId);
+    // updateToastStack
+    updateToastStack: () => {
+      if (!this.toastContainer) return;
+      const toasts = this.toastContainer.querySelectorAll(".popups-toast");
+      toasts.forEach((toast, idx) => toast.setAttribute("data-stack-idx", idx));
+    },
+
+    // ensureToastContainer
+    ensureToastContainer: () => {
+      if (this.toastContainer) return this.toastContainer;
+      let el = document.getElementById("popups-toast-container");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "popups-toast-container";
+        el.className = "popups-toast-container";
+        document.body.appendChild(el);
+      }
+      this.toastContainer = el;
+      this._onToastEnter = () => el.classList.add("popups-stack-expanded");
+      this._onToastLeave = () => el.classList.remove("popups-stack-expanded");
+      el.addEventListener("mouseenter", this._onToastEnter);
+      el.addEventListener("mouseleave", this._onToastLeave);
+      return el;
+    },
+  };
+
+  // CONTROLS: related responsibilities.
+  controls = {
+    // modal
+    modal: (options) => {
+      const popup = new PopupsModal(this, options);
+      popup.show();
+      return popup;
+    },
+
+    // dialog
+    dialog: (options) => {
+      const {
+        title = "",
+        message = "",
+        confirmLabel = "Confirm",
+        cancelLabel = "Cancel",
+        dangerous = false,
+        onConfirm,
+        onCancel,
+        size = "sm",
+      } = options;
+
+      let resolved = false;
+
+      const popup = new PopupsModal(this, {
+        title,
+        size,
+        closable: false,       // no × button — dialogs are explicit
+        escClosable: true,     // Esc = cancel
+        content: `<p class="popups-dialog-message">${PopupsManager.escapeText(message)}</p>`,
+        actions: [
+          { label: cancelLabel, action: "cancel", type: "secondary" },
+          { label: confirmLabel, action: "confirm", type: dangerous ? "danger" : "primary" },
+        ],
+        onAction: (action) => {
+          if (action === "confirm") {
+            resolved = true;
+            if (typeof onConfirm === "function") onConfirm();
+          } else if (action === "cancel") {
+            resolved = true;
+            if (typeof onCancel === "function") onCancel();
           }
-        } else if (action === "play-top") {
-          const firstAlbum = (artist.albums || [])[0];
-          if (!firstAlbum) return;
-          const queue = await Utils.albumQueue(artist.id, firstAlbum.id);
-          if (queue.length && this.ui && this.ui.audioPlayer) {
-            this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
-          }
+        },
+        onClose: () => {
+          if (!resolved && typeof onCancel === "function") onCancel();
+        },
+      });
+
+      popup.show();
+      return popup;
+    },
+
+    // dropdown
+    dropdown: (options) => {
+      const popup = new PopupsDropdown(this, options);
+      popup.show();
+      return popup;
+    },
+
+    // popover
+    popover: (options) => {
+      const popup = new PopupsPopover(this, options);
+      popup.show();
+      return popup;
+    },
+
+    // tooltip
+    tooltip: (target, text) => {
+      const options = target instanceof HTMLElement ? { target, text } : target;
+      const popup = new PopupsTooltip(this, options);
+      popup.show();
+      return popup;
+    },
+
+    // toast
+    toast: (options) => {
+      this.notificationHistory.unshift({
+        id: Date.now() + Math.random(),
+        type: options.type || "info",
+        title: options.title || "",
+        message: options.message || "",
+        timestamp: new Date().toISOString(),
+      });
+      if (this.notificationHistory.length > 50) this.notificationHistory.length = 50;
+
+      const popup = new PopupsToast(this, options);
+      popup.show();
+      return popup;
+    },
+  };
+
+  // VIEWS: related responsibilities.
+  views = {
+    // showNotificationPanel
+    showNotificationPanel: (anchorEl) => {
+      if (!anchorEl || !this.notificationHistory.length) return;
+
+      const pageSize = 8;
+      let currentOffset = 0;
+      let loadMoreTimer = null;
+
+      const buildList = (notifications) => {
+        if (!notifications.length) {
+          return `<div class="notifications-empty">No notifications yet</div>`;
         }
-      },
-    });
+        return notifications
+          .map((n) => {
+            const safeType = ["info", "success", "warning", "error"].includes(n.type)
+              ? n.type
+              : "info";
+            return `
+              <div class="notification-item notification-${safeType}">
+                <span class="notification-icon">${PopupsManager.icons[safeType](16)}</span>
+                <div class="notification-content">
+                  ${n.title ? `<div class="notification-title">${PopupsManager.escapeText(n.title)}</div>` : ""}
+                  <div class="notification-message">${PopupsManager.escapeText(n.message)}</div>
+                </div>
+                <div class="notification-time">${new Date(n.timestamp).toLocaleTimeString()}</div>
+              </div>
+            `;
+          })
+          .join("");
+      };
+
+      const initialSlice = this.notificationHistory.slice(0, pageSize);
+      const hasMore = this.notificationHistory.length > pageSize;
+
+      const renderContent = (notifications, showMore) => `
+        <div class="notifications-popover-wrapper">
+          <div class="notifications-header"><h3>Notifications</h3></div>
+          <div class="notifications-list">${buildList(notifications)}</div>
+          ${
+            showMore
+              ? `
+              <div class="notifications-load-more">
+                <button class="load-more-btn" data-action="load-more">
+                Load earlier
+                </button>
+                
+              <div class="load-more-spinner" style="display:none;">
+                <span class="spinner"></span>
+                Loading…
+              </div>              
+             </div>
+  `
+              : ""
+          }
+        </div>
+      `;
+
+      const popover = this.popover({
+        content: renderContent(initialSlice, hasMore),
+        persistentActions: ["load-more"],
+        onAction: (action) => {
+          if (action !== "load-more") return;
+          if (!popover.el) return;
+
+          const loadMoreBtn = popover.el.querySelector(".load-more-btn");
+          const spinner = popover.el.querySelector(".load-more-spinner");
+          if (!loadMoreBtn || !spinner) return;
+
+          loadMoreBtn.style.display = "none";
+          spinner.style.display = "flex";
+
+          loadMoreTimer = setTimeout(() => {
+            loadMoreTimer = null;
+            if (!popover.el) return; // Guard against close during spinner
+
+            currentOffset += pageSize;
+            const allCurrent = this.notificationHistory.slice(0, currentOffset + pageSize);
+            const stillHasMore = this.notificationHistory.length > currentOffset + pageSize;
+
+            const listEl = popover.el.querySelector(".notifications-list");
+            if (listEl) listEl.innerHTML = buildList(allCurrent);
+
+            const loadMoreSection = popover.el.querySelector(".notifications-load-more");
+            if (loadMoreSection) {
+              if (stillHasMore) {
+                loadMoreSection.innerHTML = `<button class="load-more-btn" data-action="load-more">Load earlier</button><div class="load-more-spinner" style="display:none;"><span class="spinner"></span>Loading…</div>`;
+              } else {
+                loadMoreSection.remove();
+              }
+            }
+          }, 1500);
+        },
+      });
+
+      const originalBeforeDestroy = popover.beforeDestroy;
+      popover.beforeDestroy = () => {
+        if (loadMoreTimer) {
+          clearTimeout(loadMoreTimer);
+          loadMoreTimer = null;
+        }
+        if (typeof originalBeforeDestroy === "function") originalBeforeDestroy();
+      };
+
+      const rect = anchorEl.getBoundingClientRect();
+      const rootFontSize =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const offsetLeft = 7 * rootFontSize;
+      let left = rect.left + rect.width / 2 - offsetLeft;
+
+      const popoverWidth = popover.el.offsetWidth;
+      if (left + popoverWidth > window.innerWidth - 12) {
+        left = window.innerWidth - 12 - popoverWidth;
+      }
+      if (left < 12) left = 12;
+
+      popover.el.style.left = `${left}px`;
+      popover.el.style.top = `${rect.bottom + 8}px`;
+    },
+
+    // showSongMenu
+    showSongMenu: (songId, event) => {
+      const state = this.ui && this.ui.state;
+      const song =
+        state && typeof state.getSongById === "function" && state.getSongById(songId);
+      if (!song) return null;
+
+      const getIsFav = () =>
+        Boolean(
+          this.ui &&
+            this.ui.favorites &&
+            typeof this.ui.favorites.isSong === "function" &&
+            this.ui.favorites.isSong(songId)
+        );
+
+      const isFav = getIsFav();
+
+      const isCached =
+        window.offlineCache &&
+        typeof window.offlineCache.isCached === "function" &&
+        window.offlineCache.isCached(song);
+
+      const dataAttr = (data) => {
+        if (!data) return "";
+        return Object.entries(data)
+          .map(([key, value]) => `data-${key}="${PopupsManager.escapeAttr(value)}"`)
+          .join(" ");
+      };
+
+      const dropdown = this.dropdown({
+        triggerEvent: event,
+        header: { title: song.title, subtitle: song.artist || "" },
+        persistentActions: ["add-fav"], // ← keeps menu open on favorite toggle
+        groups: [
+          [
+            {
+              action: "add-fav",
+              label: isFav ? "Remove from Favorites" : "Add to Favorites",
+              iconHTML: PopupsManager.icons.heart(16, isFav),
+              style: isFav ? "color:rgb(var(--colorPink))" : "",
+            },
+            {
+              action: "add-playlist",
+              label: "Add to Playlist",
+              iconHTML: PopupsManager.icons.playlistAdd(16),
+            },
+          ],
+          [
+            {
+              action: "copy-link",
+              label: "Copy link",
+              iconHTML: PopupsManager.icons.link(16),
+            },
+            {
+              action: "offline-toggle",
+              label: isCached ? "Remove offline copy" : "Cache for offline",
+              iconHTML: PopupsManager.icons.checkBadge(16),
+            },
+          ],
+          [
+            {
+              action: "view-artist",
+              label: "View Artist",
+              iconHTML: PopupsManager.icons.user(16),
+              data: { artistId: song.artistId },
+            },
+            {
+              action: "view-album",
+              label: "View Album",
+              iconHTML: PopupsManager.icons.album(16),
+              data: { artistId: song.artistId, albumId: song.albumId },
+            },
+          ],
+        ],
+        itemExtraData: dataAttr,
+        onAction: async (action, item) => {
+          if (action === "add-fav" && this.ui && this.ui.favorites) {
+            this.ui.favorites.toggleSong(song);
+          } else if (action === "add-playlist") {
+            if (
+              window.favoritesPlaylists &&
+              typeof window.favoritesPlaylists.addToPlaylistModal === "function"
+            ) {
+              window.favoritesPlaylists.addToPlaylistModal(song);
+            }
+          } else if (action === "view-artist") {
+            if (this.ui && typeof this.ui.navigate === "function") {
+              this.ui.navigate("artist", item?.data?.artistId || song.artistId);
+            }
+          } else if (action === "view-album") {
+            if (this.ui && typeof this.ui.navigate === "function") {
+              this.ui.navigate(
+                "artist",
+                item?.data?.artistId || song.artistId,
+                item?.data?.albumId || song.albumId
+              );
+            }
+          } else if (action === "copy-link") {
+            const url = `${window.location.origin}/artist/${song.artistId}/album/${song.albumId}?song=${song.id}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              try {
+                await navigator.clipboard.writeText(url);
+                this.toast({ message: "Link copied to clipboard" });
+              } catch {
+                this._fallbackCopy(url);
+              }
+            } else {
+              this._fallbackCopy(url);
+            }
+          } else if (action === "offline-toggle") {
+            if (!window.offlineCache) return;
+            if (window.offlineCache.isCached && window.offlineCache.isCached(song)) {
+              if (window.offlineCache.removeSong) window.offlineCache.removeSong(song);
+            } else if (window.offlineCache.cacheSong) {
+              window.offlineCache.cacheSong(song);
+            }
+          }
+        },
+      });
+
+      const updateFavoriteOption = () => {
+        if (!dropdown.el || !dropdown.isOpen) return;
+        const favoriteButton = dropdown.el.querySelector('[data-action="add-fav"]');
+        if (!favoriteButton) return;
+
+        const isFavorite = getIsFav();
+        const label = favoriteButton.querySelector(".label");
+        const icon = favoriteButton.querySelector(".icon");
+
+        if (label) {
+          label.textContent = isFavorite
+            ? "Remove from Favorites"
+            : "Add to Favorites";
+        }
+        if (icon) icon.innerHTML = PopupsManager.icons.heart(16, isFavorite);
+        favoriteButton.style.color = isFavorite ? "rgb(var(--colorPink))" : "";
+        favoriteButton.setAttribute("aria-pressed", String(isFavorite));
+      };
+
+      const onFavoritesChanged = (ev) => {
+        const detail = ev.detail || {};
+        if (
+          String(detail.type) === "song" &&
+          String(detail.id) === String(songId)
+        ) {
+          updateFavoriteOption();
+        }
+      };
+
+      window.addEventListener("mybeats:favorites-changed", onFavoritesChanged);
+      dropdown.beforeDestroy = () => {
+        window.removeEventListener("mybeats:favorites-changed", onFavoritesChanged);
+      };
+
+      return dropdown;
+    },
+
+    // showArtistPopover
+    showArtistPopover: async (artistId, event) => {
+      const state = this.ui && this.ui.state;
+      if (!state) return null;
+      if (!window.MusicStore || typeof window.MusicStore.loadArtist !== "function") {
+        return null;
+      }
+
+      const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
+      if (!artist) return null;
+
+      const albumCount = (artist.albums || []).length;
+      const listeners = artist.monthlyListeners || "24.5K";
+      const topPlays =
+        artist.topSong && artist.topSong.plays ? artist.topSong.plays : "12.3K";
+
+      const content = `
+        <div class="popover-gradient-border"></div>
+        <div class="popover-content">
+          <div class="popover-header">
+            <div class="popover-avatar-wrapper">
+              <img src="${PopupsManager.escapeAttr(artist.imageUrl || "")}" class="popover-avatar" alt="${PopupsManager.escapeAttr(artist.artist || "")}">
+              <div class="popover-avatar-glow"></div>
+            </div>
+            <div class="popover-title-section">
+              <h3 class="popover-artist-name">${PopupsManager.escapeText(artist.artist || "")}</h3>
+              <span class="popover-genre-badge">${PopupsManager.escapeText(artist.genre || "Artist")}</span>
+            </div>
+          </div>
+          <div class="popover-stats">
+            <div class="popover-stat"><span class="popover-stat-value">${PopupsManager.escapeText(String(albumCount))}</span><span class="popover-stat-label">Albums</span></div>
+            <div class="popover-stat-divider"></div>
+            <div class="popover-stat"><span class="popover-stat-value">${PopupsManager.escapeText(String(listeners))}</span><span class="popover-stat-label">Listeners</span></div>
+            <div class="popover-stat-divider"></div>
+            <div class="popover-stat"><span class="popover-stat-value">${PopupsManager.escapeText(String(topPlays))}</span><span class="popover-stat-label">Plays</span></div>
+          </div>
+          <div class="popups-popover-actions">
+            <button class="popups-action-btn popups-action-primary" data-action="go-artist">${PopupsManager.icons.eye(18)}<span>View Profile</span></button>
+            <button class="popups-action-btn popups-action-secondary" data-action="play-top">${PopupsManager.icons.play(18)}<span>Play Top Hit</span></button>
+          </div>
+          <div class="popover-footer">
+            <div class="popover-waveform"><span></span><span></span><span></span><span></span><span></span></div>
+            <span class="popover-tip">Click outside to close</span>
+          </div>
+        </div>
+      `;
+
+      return this.popover({
+        triggerEvent: event,
+        variant: "artist",
+        size: "artist",
+        content,
+        onAction: async (action) => {
+          if (navigator.vibrate && typeof navigator.vibrate === "function") {
+            navigator.vibrate(20);
+          }
+
+          if (action === "go-artist") {
+            if (this.ui && typeof this.ui.navigate === "function") {
+              this.ui.navigate("artist", artistId);
+            }
+          } else if (action === "play-top") {
+            const firstAlbum = (artist.albums || [])[0];
+            if (!firstAlbum) return;
+            const queue = await Utils.albumQueue(artist.id, firstAlbum.id);
+            if (queue.length && this.ui && this.ui.audioPlayer) {
+              this.ui.audioPlayer.playSong(queue[0], queue, true, "album");
+            }
+          }
+        },
+      });
+    },
+  };
+
+  // UTILS: related responsibilities.
+  utils = {
+    // _fallbackCopy
+    _fallbackCopy: (text) => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) this.toast({ message: "Link copied to clipboard" });
+        else this.toast({ type: "error", message: "Could not copy link" });
+      } catch (e) {
+        this.toast({ type: "error", message: "Could not copy link" });
+      }
+    },
+  };
+
+  // Retain existing public calls until all consumers migrate.
+  register(...args) {
+    return this.lifecycle.register(...args);
+  }
+  unregister(...args) {
+    return this.lifecycle.unregister(...args);
+  }
+  closeType(...args) {
+    return this.lifecycle.closeType(...args);
+  }
+  closeAll(...args) {
+    return this.lifecycle.closeAll(...args);
+  }
+  cleanup(...args) {
+    return this.lifecycle.cleanup(...args);
+  }
+  destroy(...args) {
+    return this.lifecycle.destroy(...args);
+  }
+  onKeyDown(...args) {
+    return this.events.onKeyDown(...args);
+  }
+  enableTooltips(...args) {
+    return this.events.enableTooltips(...args);
+  }
+  onTooltipEnter(...args) {
+    return this.events.onTooltipEnter(...args);
+  }
+  _scheduleReposition(...args) {
+    return this.layout._scheduleReposition(...args);
+  }
+  repositionPopups(...args) {
+    return this.layout.repositionPopups(...args);
+  }
+  updateToastStack(...args) {
+    return this.layout.updateToastStack(...args);
+  }
+  ensureToastContainer(...args) {
+    return this.layout.ensureToastContainer(...args);
+  }
+  modal(...args) {
+    return this.controls.modal(...args);
+  }
+  dialog(...args) {
+    return this.controls.dialog(...args);
+  }
+  dropdown(...args) {
+    return this.controls.dropdown(...args);
+  }
+  popover(...args) {
+    return this.controls.popover(...args);
+  }
+  tooltip(...args) {
+    return this.controls.tooltip(...args);
+  }
+  toast(...args) {
+    return this.controls.toast(...args);
+  }
+  showNotificationPanel(...args) {
+    return this.views.showNotificationPanel(...args);
+  }
+  showSongMenu(...args) {
+    return this.views.showSongMenu(...args);
+  }
+  async showArtistPopover(...args) {
+    return this.views.showArtistPopover(...args);
+  }
+  _fallbackCopy(...args) {
+    return this.utils._fallbackCopy(...args);
   }
 }
 class PopupsBase {
