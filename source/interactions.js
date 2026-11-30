@@ -175,14 +175,12 @@ class PopupsManager {
   // ----------------------------------------------
   // LIFECYCLE: related responsibilities.
   lifecycle = {
-    // register
     register: (popup) => {
       if (this.destroyed) return;
       this.active.add(popup);
       this.stack.push(popup);
     },
 
-    // unregister
     unregister: (popup) => {
       if (this.destroyed) return;
       this.active.delete(popup);
@@ -190,26 +188,22 @@ class PopupsManager {
       if (idx >= 0) this.stack.splice(idx, 1);
     },
 
-    // closeType
     closeType: (type) => {
       [...this.stack].reverse().forEach((popup) => {
         if (popup.type === type && popup.isOpen) popup.hide();
       });
     },
 
-    // closeAll
     closeAll: () => {
       [...this.stack].reverse().forEach((popup) => {
         if (popup.isOpen) popup.hide();
       });
     },
 
-    // cleanup
     cleanup: () => {
       this.closeAll();
     },
 
-    // destroy
     destroy: () => {
       if (this.destroyed) return;
       this.destroyed = true;
@@ -244,7 +238,6 @@ class PopupsManager {
 
   // EVENTS: related responsibilities.
   events = {
-    // onKeyDown
     onKeyDown: (e) => {
       if (e.key !== "Escape") return;
       for (let i = this.stack.length - 1; i >= 0; i--) {
@@ -259,7 +252,6 @@ class PopupsManager {
       }
     },
 
-    // enableTooltips
     enableTooltips: (selector = "[data-tooltip]") => {
       if (this.tooltipsEnabled) return;
       this.tooltipSelector = selector;
@@ -267,7 +259,6 @@ class PopupsManager {
       this.tooltipsEnabled = true;
     },
 
-    // onTooltipEnter
     onTooltipEnter: (e) => {
       const target = e.target.closest && e.target.closest(this.tooltipSelector);
       if (!target || target.popupsTooltip) return;
@@ -301,7 +292,6 @@ class PopupsManager {
 
   // LAYOUT: related responsibilities.
   layout = {
-    // _scheduleReposition
     _scheduleReposition: () => {
       if (this._scrollRaf) return;
       this._scrollRaf = requestAnimationFrame(() => {
@@ -310,7 +300,6 @@ class PopupsManager {
       });
     },
 
-    // repositionPopups
     repositionPopups: () => {
       this.active.forEach((popup) => {
         if (popup.isOpen && typeof popup.reposition === "function") {
@@ -319,14 +308,12 @@ class PopupsManager {
       });
     },
 
-    // updateToastStack
     updateToastStack: () => {
       if (!this.toastContainer) return;
       const toasts = this.toastContainer.querySelectorAll(".popups-toast");
       toasts.forEach((toast, idx) => toast.setAttribute("data-stack-idx", idx));
     },
 
-    // ensureToastContainer
     ensureToastContainer: () => {
       if (this.toastContainer) return this.toastContainer;
       let el = document.getElementById("popups-toast-container");
@@ -347,14 +334,12 @@ class PopupsManager {
 
   // CONTROLS: related responsibilities.
   controls = {
-    // modal
     modal: (options) => {
       const popup = new PopupsModal(this, options);
       popup.show();
       return popup;
     },
 
-    // dialog
     dialog: (options) => {
       const {
         title = "",
@@ -397,21 +382,18 @@ class PopupsManager {
       return popup;
     },
 
-    // dropdown
     dropdown: (options) => {
       const popup = new PopupsDropdown(this, options);
       popup.show();
       return popup;
     },
 
-    // popover
     popover: (options) => {
       const popup = new PopupsPopover(this, options);
       popup.show();
       return popup;
     },
 
-    // tooltip
     tooltip: (target, text) => {
       const options = target instanceof HTMLElement ? { target, text } : target;
       const popup = new PopupsTooltip(this, options);
@@ -419,7 +401,6 @@ class PopupsManager {
       return popup;
     },
 
-    // toast
     toast: (options) => {
       this.notificationHistory.unshift({
         id: Date.now() + Math.random(),
@@ -438,7 +419,6 @@ class PopupsManager {
 
   // VIEWS: related responsibilities.
   views = {
-    // showNotificationPanel
     showNotificationPanel: (anchorEl) => {
       if (!anchorEl || !this.notificationHistory.length) return;
 
@@ -557,7 +537,6 @@ class PopupsManager {
       popover.el.style.top = `${rect.bottom + 8}px`;
     },
 
-    // showSongMenu
     showSongMenu: (songId, event) => {
       const state = this.ui && this.ui.state;
       const song =
@@ -714,7 +693,6 @@ class PopupsManager {
       return dropdown;
     },
 
-    // showArtistPopover
     showArtistPopover: async (artistId, event) => {
       const state = this.ui && this.ui.state;
       if (!state) return null;
@@ -790,7 +768,6 @@ class PopupsManager {
 
   // UTILS: related responsibilities.
   utils = {
-    // _fallbackCopy
     _fallbackCopy: (text) => {
       try {
         const ta = document.createElement("textarea");
@@ -812,75 +789,29 @@ class PopupsManager {
   };
 
   // Retain existing public calls until all consumers migrate.
-  register(...args) {
-    return this.lifecycle.register(...args);
-  }
-  unregister(...args) {
-    return this.lifecycle.unregister(...args);
-  }
-  closeType(...args) {
-    return this.lifecycle.closeType(...args);
-  }
-  closeAll(...args) {
-    return this.lifecycle.closeAll(...args);
-  }
-  cleanup(...args) {
-    return this.lifecycle.cleanup(...args);
-  }
-  destroy(...args) {
-    return this.lifecycle.destroy(...args);
-  }
-  onKeyDown(...args) {
-    return this.events.onKeyDown(...args);
-  }
-  enableTooltips(...args) {
-    return this.events.enableTooltips(...args);
-  }
-  onTooltipEnter(...args) {
-    return this.events.onTooltipEnter(...args);
-  }
-  _scheduleReposition(...args) {
-    return this.layout._scheduleReposition(...args);
-  }
-  repositionPopups(...args) {
-    return this.layout.repositionPopups(...args);
-  }
-  updateToastStack(...args) {
-    return this.layout.updateToastStack(...args);
-  }
-  ensureToastContainer(...args) {
-    return this.layout.ensureToastContainer(...args);
-  }
-  modal(...args) {
-    return this.controls.modal(...args);
-  }
-  dialog(...args) {
-    return this.controls.dialog(...args);
-  }
-  dropdown(...args) {
-    return this.controls.dropdown(...args);
-  }
-  popover(...args) {
-    return this.controls.popover(...args);
-  }
-  tooltip(...args) {
-    return this.controls.tooltip(...args);
-  }
-  toast(...args) {
-    return this.controls.toast(...args);
-  }
-  showNotificationPanel(...args) {
-    return this.views.showNotificationPanel(...args);
-  }
-  showSongMenu(...args) {
-    return this.views.showSongMenu(...args);
-  }
-  async showArtistPopover(...args) {
-    return this.views.showArtistPopover(...args);
-  }
-  _fallbackCopy(...args) {
-    return this.utils._fallbackCopy(...args);
-  }
+  register(...args) { return this.lifecycle.register(...args); }
+  unregister(...args) { return this.lifecycle.unregister(...args); }
+  closeType(...args) { return this.lifecycle.closeType(...args); }
+  closeAll(...args) { return this.lifecycle.closeAll(...args); }
+  cleanup(...args) { return this.lifecycle.cleanup(...args); }
+  destroy(...args) { return this.lifecycle.destroy(...args); }
+  onKeyDown(...args) { return this.events.onKeyDown(...args); }
+  enableTooltips(...args) { return this.events.enableTooltips(...args); }
+  onTooltipEnter(...args) { return this.events.onTooltipEnter(...args); }
+  _scheduleReposition(...args) { return this.layout._scheduleReposition(...args); }
+  repositionPopups(...args) { return this.layout.repositionPopups(...args); }
+  updateToastStack(...args) { return this.layout.updateToastStack(...args); }
+  ensureToastContainer(...args) { return this.layout.ensureToastContainer(...args); }
+  modal(...args) { return this.controls.modal(...args); }
+  dialog(...args) { return this.controls.dialog(...args); }
+  dropdown(...args) { return this.controls.dropdown(...args); }
+  popover(...args) { return this.controls.popover(...args); }
+  tooltip(...args) { return this.controls.tooltip(...args); }
+  toast(...args) { return this.controls.toast(...args); }
+  showNotificationPanel(...args) { return this.views.showNotificationPanel(...args); }
+  showSongMenu(...args) { return this.views.showSongMenu(...args); }
+  async showArtistPopover(...args) { return this.views.showArtistPopover(...args); }
+  _fallbackCopy(...args) { return this.utils._fallbackCopy(...args); }
 }
 class PopupsBase {
   constructor(manager, options = {}) {
@@ -1786,7 +1717,6 @@ class HeartStore {
 
   // CONTROLS: related responsibilities.
   controls = {
-    // is
     is: (type, id) => {
       const override = this.localOverrides.get(this.makeKey(type, id));
       if (override !== undefined) return override;
@@ -1801,17 +1731,14 @@ class HeartStore {
       }
     },
 
-    // setOverride
     setOverride: (type, id, value) => {
       this.localOverrides.set(this.makeKey(type, id), value);
     },
 
-    // clearOverride
     clearOverride: (type, id) => {
       this.localOverrides.delete(this.makeKey(type, id));
     },
 
-    // set
     set: async (type, id, value) => {
       if (this.is(type, id) === value) return;
       this.clearOverride(type, id);
@@ -1838,28 +1765,17 @@ class HeartStore {
 
   // UTILS: related responsibilities.
   utils = {
-    // makeKey
     makeKey: (type, id) => {
       return `${type}:${id}`;
     },
   };
 
   // Retain existing public calls until all consumers migrate.
-  is(...args) {
-    return this.controls.is(...args);
-  }
-  setOverride(...args) {
-    return this.controls.setOverride(...args);
-  }
-  clearOverride(...args) {
-    return this.controls.clearOverride(...args);
-  }
-  async set(...args) {
-    return this.controls.set(...args);
-  }
-  makeKey(...args) {
-    return this.utils.makeKey(...args);
-  }
+  is(...args) { return this.controls.is(...args); }
+  setOverride(...args) { return this.controls.setOverride(...args); }
+  clearOverride(...args) { return this.controls.clearOverride(...args); }
+  async set(...args) { return this.controls.set(...args); }
+  makeKey(...args) { return this.utils.makeKey(...args); }
 }
 class HeartButton {
   constructor(el, type, id, manager) {
@@ -2065,7 +1981,6 @@ class HeartButtonManager {
 
   // EVENTS: related responsibilities.
   events = {
-    // bindAll
     bindAll: (root = document) => {
       if (root instanceof HTMLElement && root.matches?.(HeartButtonManager.SELECTOR)) {
         this.bindOne(root);
@@ -2074,7 +1989,6 @@ class HeartButtonManager {
       els.forEach((el) => this.bindOne(el));
     },
 
-    // bindOne
     bindOne: (el) => {
       const info = HeartButtonManager.describe(el);
       if (!info || info.id == null || info.id === "") return;
@@ -2094,19 +2008,16 @@ class HeartButtonManager {
 
   // SYNC: related responsibilities.
   sync = {
-    // syncEntity
     syncEntity: (type, id) => {
       for (const hb of this.instances.values()) {
         if (hb.type === type && hb.id === id) hb.sync();
       }
     },
 
-    // syncAll
     syncAll: () => {
       for (const hb of this.instances.values()) hb.sync();
     },
 
-    // prune
     prune: () => {
       for (const hb of [...this.instances.values()]) {
         if (!hb.el.isConnected) hb.destroy();
@@ -2116,21 +2027,18 @@ class HeartButtonManager {
 
   // CONTROLS: related responsibilities.
   controls = {
-    // toggle
     toggle: async (type, id) => {
       const sid = String(id);
       const next = !this.store.is(type, sid);
       await this.store.set(type, sid, next);
     },
 
-    // notify
     notify: (type, id) => {
       window.dispatchEvent(
         new CustomEvent("mybeats:favorites-changed", { detail: { type, id: String(id) } })
       );
     },
 
-    // set
     set: async (type, id, value) => {
       await this.store.set(type, id, value);
       this.notify(type, id);
@@ -2139,7 +2047,6 @@ class HeartButtonManager {
 
   // LIFECYCLE: related responsibilities.
   lifecycle = {
-    // destroy
     destroy: () => {
       this._observer.disconnect();
       window.removeEventListener("mybeats:favorites-changed", this._onFavoritesChanged);
@@ -2150,33 +2057,15 @@ class HeartButtonManager {
   };
 
   // Retain existing public calls until all consumers migrate.
-  bindAll(...args) {
-    return this.events.bindAll(...args);
-  }
-  bindOne(...args) {
-    return this.events.bindOne(...args);
-  }
-  syncEntity(...args) {
-    return this.sync.syncEntity(...args);
-  }
-  syncAll(...args) {
-    return this.sync.syncAll(...args);
-  }
-  prune(...args) {
-    return this.sync.prune(...args);
-  }
-  async toggle(...args) {
-    return this.controls.toggle(...args);
-  }
-  notify(...args) {
-    return this.controls.notify(...args);
-  }
-  async set(...args) {
-    return this.controls.set(...args);
-  }
-  destroy(...args) {
-    return this.lifecycle.destroy(...args);
-  }
+  bindAll(...args) { return this.events.bindAll(...args); }
+  bindOne(...args) { return this.events.bindOne(...args); }
+  syncEntity(...args) { return this.sync.syncEntity(...args); }
+  syncAll(...args) { return this.sync.syncAll(...args); }
+  prune(...args) { return this.sync.prune(...args); }
+  async toggle(...args) { return this.controls.toggle(...args); }
+  notify(...args) { return this.controls.notify(...args); }
+  async set(...args) { return this.controls.set(...args); }
+  destroy(...args) { return this.lifecycle.destroy(...args); }
 }
 class FavoritesPlaylistsManager {
   constructor(state) {
@@ -2236,12 +2125,10 @@ class FavoritesPlaylistsManager {
 
   // FAVORITES: related responsibilities.
   favorites = {
-    // isSong
     isSong: (id) => {
       return this.state.favoriteSongs.some((sid) => String(sid) === String(id));
     },
 
-    // toggleSong
     toggleSong: (song) => {
       const id = String(song.id);
       const idx = this.state.favoriteSongs.findIndex((sid) => String(sid) === id);
@@ -2274,12 +2161,10 @@ class FavoritesPlaylistsManager {
       });
     },
 
-    // isArtist
     isArtist: (id) => {
       return this.state.favoriteArtists.some((aid) => String(aid) === String(id));
     },
 
-    // toggleArtist
     toggleArtist: (id) => {
       const sid = String(id);
       const idx = this.state.favoriteArtists.findIndex((aid) => String(aid) === sid);
@@ -2312,12 +2197,10 @@ class FavoritesPlaylistsManager {
       });
     },
 
-    // isAlbum
     isAlbum: (id) => {
       return this.state.favoriteAlbums.some((aid) => String(aid) === String(id));
     },
 
-    // toggleAlbum
     toggleAlbum: (id) => {
       const sid = String(id);
       const idx = this.state.favoriteAlbums.findIndex((aid) => String(aid) === sid);
@@ -2352,12 +2235,10 @@ class FavoritesPlaylistsManager {
       });
     },
 
-    // isPlaylist
     isPlaylist: (id) => {
       return (this.state.favoritePlaylists || []).some((pid) => String(pid) === String(id));
     },
 
-    // togglePlaylist
     togglePlaylist: (id) => {
       const pid = String(id);
       this.state.favoritePlaylists = this.state.favoritePlaylists || [];
@@ -2395,13 +2276,11 @@ class FavoritesPlaylistsManager {
 
   // PLAYLISTS: related responsibilities.
   playlists = {
-    // getPlaylist
     getPlaylist: (id) => {
       const sid = String(id);
       return this.state.playlists.find((p) => String(p.id) === sid);
     },
 
-    // createPlaylist
     createPlaylist: ({ name, description = "", tags = [] } = {}) => {
       const playlist = {
         id: Utils.newId("pl"),
@@ -2416,7 +2295,6 @@ class FavoritesPlaylistsManager {
       return playlist;
     },
 
-    // renamePlaylist
     renamePlaylist: (id, newName) => {
       const playlist = this.getPlaylist(id);
       if (!playlist || !newName.trim()) return false;
@@ -2427,7 +2305,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // updateDesc
     updateDesc: (id, description) => {
       const playlist = this.getPlaylist(id);
       if (!playlist) return false;
@@ -2437,7 +2314,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // updateTags
     updateTags: (id, tags) => {
       const playlist = this.getPlaylist(id);
       if (!playlist) return false;
@@ -2447,7 +2323,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // deletePlaylist
     deletePlaylist: (id) => {
       const playlist = this.getPlaylist(id);
       if (!playlist) return false;
@@ -2463,7 +2338,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // reorderSongs
     reorderSongs: (id, newOrder) => {
       const playlist = this.getPlaylist(id);
       if (!playlist || !Array.isArray(newOrder)) return false;
@@ -2473,7 +2347,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // removeSongFromPlaylist
     removeSongFromPlaylist: (playlistId, songId) => {
       const playlist = this.getPlaylist(playlistId);
       if (!playlist) return false;
@@ -2499,7 +2372,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // addSongToPlaylist
     addSongToPlaylist: (playlistId, songId) => {
       const playlist = this.getPlaylist(playlistId);
       const sid = String(songId);
@@ -2523,7 +2395,6 @@ class FavoritesPlaylistsManager {
       return true;
     },
 
-    // createNewPlaylist
     createNewPlaylist: () => {
       const popups = this.popups;
       if (!popups) return;
@@ -2619,7 +2490,6 @@ class FavoritesPlaylistsManager {
       setTimeout(() => nameInput.focus(), 50);
     },
 
-    // editPlaylist
     editPlaylist: (id) => {
       if (!this.ui) return;
       this.state.editingPlaylistId = id;
@@ -2628,7 +2498,6 @@ class FavoritesPlaylistsManager {
       try { history.pushState(null, "", `/playlist/${id}/edit`); } catch { /* noop */ }
     },
 
-    // addToPlaylistModal
     addToPlaylistModal: (song) => {
       const popups = this.popups;
       if (!popups) return;
@@ -2720,7 +2589,6 @@ class FavoritesPlaylistsManager {
 
   // VIEWS: related responsibilities.
   views = {
-    // openModal
     openModal: () => {
       const popups = this.popups;
       if (!popups) return;
@@ -2786,7 +2654,6 @@ class FavoritesPlaylistsManager {
       });
     },
 
-    // coverPreview
     coverPreview: (playlist, size = 40) => {
       const state = this.state;
       const songs = playlist.songs
@@ -2814,12 +2681,10 @@ class FavoritesPlaylistsManager {
       `;
     },
 
-    // playlistIcon
     playlistIcon: (size = 24) => {
       return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l10 9-10 9-10-9 10-9z"/></svg>`;
     },
 
-    // confirmDelete
     confirmDelete: (id) => {
       const playlist = this.getPlaylist(id);
       if (!playlist) return;
@@ -2843,14 +2708,12 @@ class FavoritesPlaylistsManager {
 
   // SYNC: related responsibilities.
   sync = {
-    // _notify
     _notify: (type, id) => {
       window.dispatchEvent(
         new CustomEvent("mybeats:favorites-changed", { detail: { type, id: String(id) } })
       );
     },
 
-    // _pagesShowingFavorites
     _pagesShowingFavorites: (type) => {
       const map = {
         song:     ["favorites", "liked", "likedSongs", "favoriteSongs"],
@@ -2861,7 +2724,6 @@ class FavoritesPlaylistsManager {
       return map[type] || [];
     },
 
-    // _refreshFavoritesViewIfVisible
     _refreshFavoritesViewIfVisible: (type) => {
       const page = this.state && this.state.currentPage;
       if (!page) return;
@@ -2870,13 +2732,11 @@ class FavoritesPlaylistsManager {
       }
     },
 
-    // _refreshPlaylistsListIfVisible
     _refreshPlaylistsListIfVisible: () => {
       const page = this.state && this.state.currentPage;
       if (page === "playlists") this.ui?.render?.();
     },
 
-    // _refreshPlaylistIfEditing
     _refreshPlaylistIfEditing: (playlistId) => {
       const page = this.state && this.state.currentPage;
       const ui = this.ui;
@@ -2897,7 +2757,6 @@ class FavoritesPlaylistsManager {
 
   // UTILS: related responsibilities.
   utils = {
-    // toast
     toast: (options) => {
       const popups = this.popups;
       if (!popups) return;
@@ -2911,96 +2770,36 @@ class FavoritesPlaylistsManager {
   };
 
   // Retain existing public calls until all consumers migrate.
-  isSong(...args) {
-    return this.favorites.isSong(...args);
-  }
-  toggleSong(...args) {
-    return this.favorites.toggleSong(...args);
-  }
-  isArtist(...args) {
-    return this.favorites.isArtist(...args);
-  }
-  toggleArtist(...args) {
-    return this.favorites.toggleArtist(...args);
-  }
-  isAlbum(...args) {
-    return this.favorites.isAlbum(...args);
-  }
-  toggleAlbum(...args) {
-    return this.favorites.toggleAlbum(...args);
-  }
-  isPlaylist(...args) {
-    return this.favorites.isPlaylist(...args);
-  }
-  togglePlaylist(...args) {
-    return this.favorites.togglePlaylist(...args);
-  }
-  getPlaylist(...args) {
-    return this.playlists.getPlaylist(...args);
-  }
-  createPlaylist(...args) {
-    return this.playlists.createPlaylist(...args);
-  }
-  renamePlaylist(...args) {
-    return this.playlists.renamePlaylist(...args);
-  }
-  updateDesc(...args) {
-    return this.playlists.updateDesc(...args);
-  }
-  updateTags(...args) {
-    return this.playlists.updateTags(...args);
-  }
-  deletePlaylist(...args) {
-    return this.playlists.deletePlaylist(...args);
-  }
-  reorderSongs(...args) {
-    return this.playlists.reorderSongs(...args);
-  }
-  removeSongFromPlaylist(...args) {
-    return this.playlists.removeSongFromPlaylist(...args);
-  }
-  addSongToPlaylist(...args) {
-    return this.playlists.addSongToPlaylist(...args);
-  }
-  createNewPlaylist(...args) {
-    return this.playlists.createNewPlaylist(...args);
-  }
-  editPlaylist(...args) {
-    return this.playlists.editPlaylist(...args);
-  }
-  addToPlaylistModal(...args) {
-    return this.playlists.addToPlaylistModal(...args);
-  }
-  openModal(...args) {
-    return this.views.openModal(...args);
-  }
-  coverPreview(...args) {
-    return this.views.coverPreview(...args);
-  }
-  playlistIcon(...args) {
-    return this.views.playlistIcon(...args);
-  }
-  confirmDelete(...args) {
-    return this.views.confirmDelete(...args);
-  }
-  _notify(...args) {
-    return this.sync._notify(...args);
-  }
-  _pagesShowingFavorites(...args) {
-    return this.sync._pagesShowingFavorites(...args);
-  }
-  _refreshFavoritesViewIfVisible(...args) {
-    return this.sync._refreshFavoritesViewIfVisible(...args);
-  }
-  _refreshPlaylistsListIfVisible(...args) {
-    return this.sync._refreshPlaylistsListIfVisible(...args);
-  }
-  _refreshPlaylistIfEditing(...args) {
-    return this.sync._refreshPlaylistIfEditing(...args);
-  }
-  toast(...args) {
-    return this.utils.toast(...args);
-  }
+  isSong(...args) { return this.favorites.isSong(...args); }
+  toggleSong(...args) { return this.favorites.toggleSong(...args); }
+  isArtist(...args) { return this.favorites.isArtist(...args); }
+  toggleArtist(...args) { return this.favorites.toggleArtist(...args); }
+  isAlbum(...args) { return this.favorites.isAlbum(...args); }
+  toggleAlbum(...args) { return this.favorites.toggleAlbum(...args); }
+  isPlaylist(...args) { return this.favorites.isPlaylist(...args); }
+  togglePlaylist(...args) { return this.favorites.togglePlaylist(...args); }
+  getPlaylist(...args) { return this.playlists.getPlaylist(...args); }
+  createPlaylist(...args) { return this.playlists.createPlaylist(...args); }
+  renamePlaylist(...args) { return this.playlists.renamePlaylist(...args); }
+  updateDesc(...args) { return this.playlists.updateDesc(...args); }
+  updateTags(...args) { return this.playlists.updateTags(...args); }
+  deletePlaylist(...args) { return this.playlists.deletePlaylist(...args); }
+  reorderSongs(...args) { return this.playlists.reorderSongs(...args); }
+  removeSongFromPlaylist(...args) { return this.playlists.removeSongFromPlaylist(...args); }
+  addSongToPlaylist(...args) { return this.playlists.addSongToPlaylist(...args); }
+  createNewPlaylist(...args) { return this.playlists.createNewPlaylist(...args); }
+  editPlaylist(...args) { return this.playlists.editPlaylist(...args); }
+  addToPlaylistModal(...args) { return this.playlists.addToPlaylistModal(...args); }
+  openModal(...args) { return this.views.openModal(...args); }
+  coverPreview(...args) { return this.views.coverPreview(...args); }
+  playlistIcon(...args) { return this.views.playlistIcon(...args); }
+  confirmDelete(...args) { return this.views.confirmDelete(...args); }
+  _notify(...args) { return this.sync._notify(...args); }
+  _pagesShowingFavorites(...args) { return this.sync._pagesShowingFavorites(...args); }
+  _refreshFavoritesViewIfVisible(...args) { return this.sync._refreshFavoritesViewIfVisible(...args); }
+  _refreshPlaylistsListIfVisible(...args) { return this.sync._refreshPlaylistsListIfVisible(...args); }
+  _refreshPlaylistIfEditing(...args) { return this.sync._refreshPlaylistIfEditing(...args); }
+  toast(...args) { return this.utils.toast(...args); }
 }
 
 
