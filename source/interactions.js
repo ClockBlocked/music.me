@@ -1805,53 +1805,85 @@ class HeartStore {
     this.localOverrides = new Map();
   }
 
-  makeKey(type, id) {
-    return `${type}:${id}`;
-  }
 
-  is(type, id) {
-    const override = this.localOverrides.get(this.makeKey(type, id));
-    if (override !== undefined) return override;
 
-    const fav = this.fav;
-    switch (type) {
-      case "song":     return fav.isSong(id);
-      case "artist":   return fav.isArtist(id);
-      case "album":    return fav.isAlbum(id);
-      case "playlist": return typeof fav.isPlaylist === "function" ? fav.isPlaylist(id) : false;
-      default:         return false;
-    }
-  }
 
-  setOverride(type, id, value) {
-    this.localOverrides.set(this.makeKey(type, id), value);
-  }
 
-  clearOverride(type, id) {
-    this.localOverrides.delete(this.makeKey(type, id));
-  }
+  // CONTROLS: related responsibilities.
+  controls = {
+    // is
+    is: (type, id) => {
+      const override = this.localOverrides.get(this.makeKey(type, id));
+      if (override !== undefined) return override;
 
-  async set(type, id, value) {
-    if (this.is(type, id) === value) return;
-    this.clearOverride(type, id);
-
-    const fav = this.fav;
-    switch (type) {
-      case "song": {
-        const song = this.state.getSongById(id);
-        if (song) await Promise.resolve(fav.toggleSong(song));
-        break;
+      const fav = this.fav;
+      switch (type) {
+        case "song":     return fav.isSong(id);
+        case "artist":   return fav.isArtist(id);
+        case "album":    return fav.isAlbum(id);
+        case "playlist": return typeof fav.isPlaylist === "function" ? fav.isPlaylist(id) : false;
+        default:         return false;
       }
-      case "artist":
-        await Promise.resolve(fav.toggleArtist(id));
-        break;
-      case "album":
-        await Promise.resolve(fav.toggleAlbum(id));
-        break;
-      case "playlist":
-        if (typeof fav.togglePlaylist === "function") await Promise.resolve(fav.togglePlaylist(id));
-        break;
-    }
+    },
+
+    // setOverride
+    setOverride: (type, id, value) => {
+      this.localOverrides.set(this.makeKey(type, id), value);
+    },
+
+    // clearOverride
+    clearOverride: (type, id) => {
+      this.localOverrides.delete(this.makeKey(type, id));
+    },
+
+    // set
+    set: async (type, id, value) => {
+      if (this.is(type, id) === value) return;
+      this.clearOverride(type, id);
+
+      const fav = this.fav;
+      switch (type) {
+        case "song": {
+          const song = this.state.getSongById(id);
+          if (song) await Promise.resolve(fav.toggleSong(song));
+          break;
+        }
+        case "artist":
+          await Promise.resolve(fav.toggleArtist(id));
+          break;
+        case "album":
+          await Promise.resolve(fav.toggleAlbum(id));
+          break;
+        case "playlist":
+          if (typeof fav.togglePlaylist === "function") await Promise.resolve(fav.togglePlaylist(id));
+          break;
+      }
+    },
+  };
+
+  // UTILS: related responsibilities.
+  utils = {
+    // makeKey
+    makeKey: (type, id) => {
+      return `${type}:${id}`;
+    },
+  };
+
+  // Retain existing public calls until all consumers migrate.
+  is(...args) {
+    return this.controls.is(...args);
+  }
+  setOverride(...args) {
+    return this.controls.setOverride(...args);
+  }
+  clearOverride(...args) {
+    return this.controls.clearOverride(...args);
+  }
+  async set(...args) {
+    return this.controls.set(...args);
+  }
+  makeKey(...args) {
+    return this.utils.makeKey(...args);
   }
 }
 class HeartButton {
