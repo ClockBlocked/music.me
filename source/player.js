@@ -134,291 +134,22 @@ class AudioEngine {
     this.init();
   }
 
-  init() {
-    this.audio.addEventListener("loadstart", () => {
-      this.state.duration = 0;
-      this.state.currentTime = 0;
-    });
 
-    this.audio.addEventListener("play", () => {
-      this.state.isPlaying = true;
-      this.autoplayPending = false;
-      this.emit("play");
-    });
 
-    this.audio.addEventListener("pause", () => {
-      this.state.isPlaying = false;
-      this.emit("pause");
-    });
 
-    this.audio.addEventListener("ended", () => {
-      this.emit("ended");
-      this.handleEnded();
-    });
 
-    this.audio.addEventListener("timeupdate", () => {
-      this.state.currentTime = this.audio.currentTime;
-      this.emit("timeupdate");
-    });
 
-    this.audio.addEventListener("loadedmetadata", () => {
-      this.state.duration = this.audio.duration;
-      this.emit("loadedmetadata");
-    });
 
-    this.audio.addEventListener("error", () => {
-      if (this.sourceIndex < this.sourceCandidates.length - 1) {
-        this.sourceIndex++;
-        this.audio.src = this.sourceCandidates[this.sourceIndex];
-        this.audio.load();
-        if (this.autoplayPending) this.audio.play().catch(() => {});
-        return;
-      }
 
-      this.autoplayPending = false;
-      this.state.audioError = this.state.currentSong ? this.state.currentSong.id : null;
-      this.emit("error");
-    });
 
-    this.audio.addEventListener("ratechange", () => {
-      this.state.playbackRate = this.audio.playbackRate;
-      this.emit("ratechange");
-    });
-  }
 
-  on(event, cb) {
-    if (!this.listeners[event]) this.listeners[event] = [];
-    this.listeners[event].push(cb);
-  }
 
-  off(event, cb) {
-    if (this.listeners[event]) {
-      this.listeners[event] = this.listeners[event].filter((f) => f !== cb);
-    }
-  }
 
-  emit(event, data) {
-    (this.listeners[event] || []).forEach((cb) => cb(data));
-  }
 
-  setMediaSessionManager(manager) {
-    this.mediaSessionManager = manager;
-  }
 
-  playSong(song, queue = null, autoplay = true, source = null) {
-    if (!song) return;
 
-    if (queue && queue.length) {
-      this.state.queue = queue;
-      this.state.queueIndex = queue.findIndex((s) => String(s.id) === String(song.id));
-      if (this.state.queueIndex === -1) this.state.queueIndex = 0;
-    } else {
-      this.state.queue = [song];
-      this.state.queueIndex = 0;
-    }
 
-    this.state.currentSong = song;
-    this.state.audioError = null;
-    this.state.duration = 0;
 
-    const sources = Array.isArray(song.sources) ? song.sources : [];
-    this.sourceCandidates = sources.map((s) => s && s.src).filter(Boolean);
-
-    if (!this.sourceCandidates.length) {
-      console.error("Cannot play song: no sources available.");
-      this.state.audioError = song.id || null;
-      this.emit("error");
-      return;
-    }
-
-    this.sourceIndex = 0;
-    this.autoplayPending = !!autoplay;
-
-    this.audio.src = this.sourceCandidates[0];
-    this.audio.load();
-    if (autoplay) this.audio.play().catch((err) => console.warn("Playback failed:", err));
-
-    this.trackRecently(song);
-    this.trackPlayCount(song.id);
-
-    const enriched = this.state.getSongById(song.id) || song;
-    this.mediaSessionManager?.updateMetadata(enriched);
-    this.emit("songchange", { song, source });
-
-    if (this.state.isDrawerOpen) window.uiManager?.updateFullPlayer();
-  }
-
-  togglePlay() {
-    if (!this.state.currentSong) return;
-
-    if (this.state.isVideoOpen) {
-      window.uiManager?.videoController?.toggleVideoPlayback?.();
-      return;
-    }
-
-    if (this.audio.paused) this.audio.play().catch(() => {});
-    else this.audio.pause();
-  }
-
-  skipForward() {
-    if (!this.state.queue.length) return;
-
-    let nextIndex = this.state.queueIndex + 1;
-    if (nextIndex >= this.state.queue.length) {
-      if (this.state.repeatMode === "all") nextIndex = 0;
-      else return;
-    }
-
-    this.state.queueIndex = nextIndex;
-    this.playSong(this.state.queue[nextIndex]);
-  }
-
-  skipBack() {
-    if (!this.state.queue.length) return;
-
-    let prevIndex = this.state.queueIndex - 1;
-    if (prevIndex < 0) {
-      if (this.state.repeatMode === "all") prevIndex = this.state.queue.length - 1;
-      else prevIndex = 0;
-    }
-
-    this.state.queueIndex = prevIndex;
-    this.playSong(this.state.queue[prevIndex]);
-  }
-
-  setVolume(vol) {
-    this.state.volume = Utils.clamp(vol, 0, 1);
-    this.audio.volume = this.state.volume;
-    this.state.isMuted = this.state.volume === 0;
-    this.emit("volumechange");
-  }
-
-  toggleMute() {
-    if (!this.state.isMuted) {
-      this.state.lastVolume = this.state.volume > 0 ? this.state.volume : this.state.lastVolume || 1;
-      this.state.isMuted = true;
-      this.audio.volume = 0;
-    } else {
-      this.state.isMuted = false;
-      this.audio.volume = this.state.lastVolume || this.state.volume || 1;
-      this.state.volume = this.audio.volume;
-    }
-    this.emit("volumechange");
-  }
-
-  toggleShuffle() {
-    this.state.isShuffled = !this.state.isShuffled;
-
-    if (this.state.isShuffled) {
-      if (!this.state.originalQueue) this.state.originalQueue = [...this.state.queue];
-
-      const current = this.state.queue[this.state.queueIndex];
-      const rest = this.state.queue.filter((_, i) => i !== this.state.queueIndex);
-      const shuffledRest = Utils.shuffle(rest);
-
-      this.state.queue = [current, ...shuffledRest];
-      this.state.queueIndex = 0;
-    } else {
-      if (this.state.originalQueue) {
-        const currentSong = this.state.currentSong;
-        this.state.queue = [...this.state.originalQueue];
-        this.state.queueIndex = this.state.queue.findIndex((s) => s.id === currentSong?.id);
-        this.state.originalQueue = null;
-      }
-    }
-
-    this.emit("shufflechange");
-  }
-
-  cycleRepeat() {
-    const modes = ["off", "all", "one"];
-    const idx = modes.indexOf(this.state.repeatMode);
-    this.state.repeatMode = modes[(idx + 1) % modes.length];
-    this.emit("repeatchange");
-    this.audio.loop = this.state.repeatMode === "one";
-  }
-
-  handleEnded() {
-    if (this.state.repeatMode === "one") {
-      this.audio.currentTime = 0;
-      this.audio.play().catch(() => {});
-      return;
-    }
-
-    if (this.state.queueIndex < this.state.queue.length - 1) {
-      this.skipForward();
-    } else if (this.state.repeatMode === "all") {
-      this.state.queueIndex = 0;
-      this.playSong(this.state.queue[0]);
-    } else {
-      this.state.isPlaying = false;
-      this.emit("queueend");
-    }
-  }
-
-  trackRecently(song) {
-    const id = song.id;
-    const existing = this.state.recentlyPlayed.find((s) => String(s.id) === String(id));
-    if (existing) {
-      this.state.recentlyPlayed.splice(this.state.recentlyPlayed.indexOf(existing), 1);
-    }
-    this.state.recentlyPlayed.unshift(song);
-    if (this.state.recentlyPlayed.length > Config.QUEUE.recentMax) {
-      this.state.recentlyPlayed.length = Config.QUEUE.recentMax;
-    }
-    window.dispatchEvent(
-      new CustomEvent("mybeats:recently-played", { detail: { song } })
-    );
-  }
-
-  trackPlayCount(songId) {
-    const sid = String(songId);
-    this.state.playCounts.set(sid, (this.state.playCounts.get(sid) || 0) + 1);
-    window.dispatchEvent(new CustomEvent("mybeats:play-counts"));
-  }
-
-  async restorePlaybackState(song, queue, time, wasPlaying) {
-    if (!song) return;
-
-    let hydrated = window.MusicStore?.songCache?.get(String(song.id)) || null;
-    if (!hydrated && song.artistId && song.albumId) {
-      await window.MusicStore.loadAlbum(song.artistId, song.albumId).catch(() => null);
-      hydrated = window.MusicStore?.songCache?.get(String(song.id)) || null;
-    }
-
-    const record = hydrated || song;
-    const sources = Array.isArray(record.sources) ? record.sources : [];
-    this.sourceCandidates = sources.map((s) => s && s.src).filter(Boolean);
-    this.sourceIndex = 0;
-
-    this.state.currentSong = record;
-    this.state.queue = queue || [record];
-    this.state.queueIndex = (this.state.queue || []).findIndex(
-      (s) => String(s.id) === String(record.id)
-    );
-    if (this.state.queueIndex < 0) this.state.queueIndex = 0;
-
-    this.autoplayPending = !!wasPlaying;
-
-    if (!this.sourceCandidates.length) {
-      this.state.audioError = record.id || null;
-      return;
-    }
-
-    this.audio.src = this.sourceCandidates[0];
-    this.audio.load();
-    if (time) {
-      const applySeek = () => {
-        try { this.audio.currentTime = time; } catch (e) {}
-        this.audio.removeEventListener("loadedmetadata", applySeek);
-      };
-      this.audio.addEventListener("loadedmetadata", applySeek);
-    }
-    if (wasPlaying) this.audio.play().catch(() => {});
-
-    const enriched = this.state.getSongById(record.id) || record;
-    this.mediaSessionManager?.updateMetadata(enriched);
-  }
 
   get currentTime() {
     return this.audio.currentTime;
@@ -434,6 +165,376 @@ class AudioEngine {
 
   set duration(val) {
     this.state.duration = val;
+  }
+  // LIFECYCLE: cohesive behavior and related operations.
+  lifecycle = {
+    // init: original logic preserved.
+    init: () => {
+      this.audio.addEventListener("loadstart", () => {
+        this.state.duration = 0;
+        this.state.currentTime = 0;
+      });
+
+      this.audio.addEventListener("play", () => {
+        this.state.isPlaying = true;
+        this.autoplayPending = false;
+        this.emit("play");
+      });
+
+      this.audio.addEventListener("pause", () => {
+        this.state.isPlaying = false;
+        this.emit("pause");
+      });
+
+      this.audio.addEventListener("ended", () => {
+        this.emit("ended");
+        this.handleEnded();
+      });
+
+      this.audio.addEventListener("timeupdate", () => {
+        this.state.currentTime = this.audio.currentTime;
+        this.emit("timeupdate");
+      });
+
+      this.audio.addEventListener("loadedmetadata", () => {
+        this.state.duration = this.audio.duration;
+        this.emit("loadedmetadata");
+      });
+
+      this.audio.addEventListener("error", () => {
+        if (this.sourceIndex < this.sourceCandidates.length - 1) {
+          this.sourceIndex++;
+          this.audio.src = this.sourceCandidates[this.sourceIndex];
+          this.audio.load();
+          if (this.autoplayPending) this.audio.play().catch(() => {});
+          return;
+        }
+
+        this.autoplayPending = false;
+        this.state.audioError = this.state.currentSong ? this.state.currentSong.id : null;
+        this.emit("error");
+      });
+
+      this.audio.addEventListener("ratechange", () => {
+        this.state.playbackRate = this.audio.playbackRate;
+        this.emit("ratechange");
+      });
+    },
+
+    // restorePlaybackState: original logic preserved.
+    restorePlaybackState: async (song, queue, time, wasPlaying) => {
+      if (!song) return;
+
+      let hydrated = window.MusicStore?.songCache?.get(String(song.id)) || null;
+      if (!hydrated && song.artistId && song.albumId) {
+        await window.MusicStore.loadAlbum(song.artistId, song.albumId).catch(() => null);
+        hydrated = window.MusicStore?.songCache?.get(String(song.id)) || null;
+      }
+
+      const record = hydrated || song;
+      const sources = Array.isArray(record.sources) ? record.sources : [];
+      this.sourceCandidates = sources.map((s) => s && s.src).filter(Boolean);
+      this.sourceIndex = 0;
+
+      this.state.currentSong = record;
+      this.state.queue = queue || [record];
+      this.state.queueIndex = (this.state.queue || []).findIndex(
+        (s) => String(s.id) === String(record.id)
+      );
+      if (this.state.queueIndex < 0) this.state.queueIndex = 0;
+
+      this.autoplayPending = !!wasPlaying;
+
+      if (!this.sourceCandidates.length) {
+        this.state.audioError = record.id || null;
+        return;
+      }
+
+      this.audio.src = this.sourceCandidates[0];
+      this.audio.load();
+      if (time) {
+        const applySeek = () => {
+          try { this.audio.currentTime = time; } catch (e) {}
+          this.audio.removeEventListener("loadedmetadata", applySeek);
+        };
+        this.audio.addEventListener("loadedmetadata", applySeek);
+      }
+      if (wasPlaying) this.audio.play().catch(() => {});
+
+      const enriched = this.state.getSongById(record.id) || record;
+      this.mediaSessionManager?.updateMetadata(enriched);
+    },
+  };
+
+  // CONTROLS: cohesive behavior and related operations.
+  controls = {
+    // playSong: original logic preserved.
+    playSong: (song, queue = null, autoplay = true, source = null) => {
+      if (!song) return;
+
+      if (queue && queue.length) {
+        this.state.queue = queue;
+        this.state.queueIndex = queue.findIndex((s) => String(s.id) === String(song.id));
+        if (this.state.queueIndex === -1) this.state.queueIndex = 0;
+      } else {
+        this.state.queue = [song];
+        this.state.queueIndex = 0;
+      }
+
+      this.state.currentSong = song;
+      this.state.audioError = null;
+      this.state.duration = 0;
+
+      const sources = Array.isArray(song.sources) ? song.sources : [];
+      this.sourceCandidates = sources.map((s) => s && s.src).filter(Boolean);
+
+      if (!this.sourceCandidates.length) {
+        console.error("Cannot play song: no sources available.");
+        this.state.audioError = song.id || null;
+        this.emit("error");
+        return;
+      }
+
+      this.sourceIndex = 0;
+      this.autoplayPending = !!autoplay;
+
+      this.audio.src = this.sourceCandidates[0];
+      this.audio.load();
+      if (autoplay) this.audio.play().catch((err) => console.warn("Playback failed:", err));
+
+      this.trackRecently(song);
+      this.trackPlayCount(song.id);
+
+      const enriched = this.state.getSongById(song.id) || song;
+      this.mediaSessionManager?.updateMetadata(enriched);
+      this.emit("songchange", { song, source });
+
+      if (this.state.isDrawerOpen) window.uiManager?.updateFullPlayer();
+    },
+
+    // togglePlay: original logic preserved.
+    togglePlay: () => {
+      if (!this.state.currentSong) return;
+
+      if (this.state.isVideoOpen) {
+        window.uiManager?.videoController?.toggleVideoPlayback?.();
+        return;
+      }
+
+      if (this.audio.paused) this.audio.play().catch(() => {});
+      else this.audio.pause();
+    },
+
+    // skipForward: original logic preserved.
+    skipForward: () => {
+      if (!this.state.queue.length) return;
+
+      let nextIndex = this.state.queueIndex + 1;
+      if (nextIndex >= this.state.queue.length) {
+        if (this.state.repeatMode === "all") nextIndex = 0;
+        else return;
+      }
+
+      this.state.queueIndex = nextIndex;
+      this.playSong(this.state.queue[nextIndex]);
+    },
+
+    // skipBack: original logic preserved.
+    skipBack: () => {
+      if (!this.state.queue.length) return;
+
+      let prevIndex = this.state.queueIndex - 1;
+      if (prevIndex < 0) {
+        if (this.state.repeatMode === "all") prevIndex = this.state.queue.length - 1;
+        else prevIndex = 0;
+      }
+
+      this.state.queueIndex = prevIndex;
+      this.playSong(this.state.queue[prevIndex]);
+    },
+
+    // setVolume: original logic preserved.
+    setVolume: (vol) => {
+      this.state.volume = Utils.clamp(vol, 0, 1);
+      this.audio.volume = this.state.volume;
+      this.state.isMuted = this.state.volume === 0;
+      this.emit("volumechange");
+    },
+
+    // toggleMute: original logic preserved.
+    toggleMute: () => {
+      if (!this.state.isMuted) {
+        this.state.lastVolume = this.state.volume > 0 ? this.state.volume : this.state.lastVolume || 1;
+        this.state.isMuted = true;
+        this.audio.volume = 0;
+      } else {
+        this.state.isMuted = false;
+        this.audio.volume = this.state.lastVolume || this.state.volume || 1;
+        this.state.volume = this.audio.volume;
+      }
+      this.emit("volumechange");
+    },
+
+    // toggleShuffle: original logic preserved.
+    toggleShuffle: () => {
+      this.state.isShuffled = !this.state.isShuffled;
+
+      if (this.state.isShuffled) {
+        if (!this.state.originalQueue) this.state.originalQueue = [...this.state.queue];
+
+        const current = this.state.queue[this.state.queueIndex];
+        const rest = this.state.queue.filter((_, i) => i !== this.state.queueIndex);
+        const shuffledRest = Utils.shuffle(rest);
+
+        this.state.queue = [current, ...shuffledRest];
+        this.state.queueIndex = 0;
+      } else {
+        if (this.state.originalQueue) {
+          const currentSong = this.state.currentSong;
+          this.state.queue = [...this.state.originalQueue];
+          this.state.queueIndex = this.state.queue.findIndex((s) => s.id === currentSong?.id);
+          this.state.originalQueue = null;
+        }
+      }
+
+      this.emit("shufflechange");
+    },
+
+    // cycleRepeat: original logic preserved.
+    cycleRepeat: () => {
+      const modes = ["off", "all", "one"];
+      const idx = modes.indexOf(this.state.repeatMode);
+      this.state.repeatMode = modes[(idx + 1) % modes.length];
+      this.emit("repeatchange");
+      this.audio.loop = this.state.repeatMode === "one";
+    },
+  };
+
+  // EVENTS: cohesive behavior and related operations.
+  events = {
+    // on: original logic preserved.
+    on: (event, cb) => {
+      if (!this.listeners[event]) this.listeners[event] = [];
+      this.listeners[event].push(cb);
+    },
+
+    // off: original logic preserved.
+    off: (event, cb) => {
+      if (this.listeners[event]) {
+        this.listeners[event] = this.listeners[event].filter((f) => f !== cb);
+      }
+    },
+
+    // emit: original logic preserved.
+    emit: (event, data) => {
+      (this.listeners[event] || []).forEach((cb) => cb(data));
+    },
+
+    // handleEnded: original logic preserved.
+    handleEnded: () => {
+      if (this.state.repeatMode === "one") {
+        this.audio.currentTime = 0;
+        this.audio.play().catch(() => {});
+        return;
+      }
+
+      if (this.state.queueIndex < this.state.queue.length - 1) {
+        this.skipForward();
+      } else if (this.state.repeatMode === "all") {
+        this.state.queueIndex = 0;
+        this.playSong(this.state.queue[0]);
+      } else {
+        this.state.isPlaying = false;
+        this.emit("queueend");
+      }
+    },
+  };
+
+  // SYNC: cohesive behavior and related operations.
+  sync = {
+    // setMediaSessionManager: original logic preserved.
+    setMediaSessionManager: (manager) => {
+      this.mediaSessionManager = manager;
+    },
+  };
+
+  // HISTORY: cohesive behavior and related operations.
+  history = {
+    // trackRecently: original logic preserved.
+    trackRecently: (song) => {
+      const id = song.id;
+      const existing = this.state.recentlyPlayed.find((s) => String(s.id) === String(id));
+      if (existing) {
+        this.state.recentlyPlayed.splice(this.state.recentlyPlayed.indexOf(existing), 1);
+      }
+      this.state.recentlyPlayed.unshift(song);
+      if (this.state.recentlyPlayed.length > Config.QUEUE.recentMax) {
+        this.state.recentlyPlayed.length = Config.QUEUE.recentMax;
+      }
+      window.dispatchEvent(
+        new CustomEvent("mybeats:recently-played", { detail: { song } })
+      );
+    },
+
+    // trackPlayCount: original logic preserved.
+    trackPlayCount: (songId) => {
+      const sid = String(songId);
+      this.state.playCounts.set(sid, (this.state.playCounts.get(sid) || 0) + 1);
+      window.dispatchEvent(new CustomEvent("mybeats:play-counts"));
+    },
+  };
+
+  // Compatibility: flat method names still delegate to their original implementations.
+  init(...args) {
+    return this.lifecycle.init(...args);
+  }
+  async restorePlaybackState(...args) {
+    return this.lifecycle.restorePlaybackState(...args);
+  }
+  playSong(...args) {
+    return this.controls.playSong(...args);
+  }
+  togglePlay(...args) {
+    return this.controls.togglePlay(...args);
+  }
+  skipForward(...args) {
+    return this.controls.skipForward(...args);
+  }
+  skipBack(...args) {
+    return this.controls.skipBack(...args);
+  }
+  setVolume(...args) {
+    return this.controls.setVolume(...args);
+  }
+  toggleMute(...args) {
+    return this.controls.toggleMute(...args);
+  }
+  toggleShuffle(...args) {
+    return this.controls.toggleShuffle(...args);
+  }
+  cycleRepeat(...args) {
+    return this.controls.cycleRepeat(...args);
+  }
+  on(...args) {
+    return this.events.on(...args);
+  }
+  off(...args) {
+    return this.events.off(...args);
+  }
+  emit(...args) {
+    return this.events.emit(...args);
+  }
+  handleEnded(...args) {
+    return this.events.handleEnded(...args);
+  }
+  setMediaSessionManager(...args) {
+    return this.sync.setMediaSessionManager(...args);
+  }
+  trackRecently(...args) {
+    return this.history.trackRecently(...args);
+  }
+  trackPlayCount(...args) {
+    return this.history.trackPlayCount(...args);
   }
 }
 
