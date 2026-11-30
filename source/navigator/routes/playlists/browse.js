@@ -138,13 +138,11 @@ class Playlists {
 
   // CONTROLS: related methods and behavior.
   controls = {
-    // viewPlaylist
     viewPlaylist: (name) => {
       this.ui.state.selectedPlaylistName = name;
       this.ui.render();
     },
 
-    // openCreateModal
     openCreateModal: () => {
       if (window.favoritesPlaylists && typeof window.favoritesPlaylists.createNewPlaylist === "function") {
         window.favoritesPlaylists.createNewPlaylist();
@@ -175,7 +173,6 @@ class Playlists {
 
   // VIEWS: related methods and behavior.
   views = {
-    // render
     render: () => {
       const state = this.ui.state;
       const viewing = state.selectedPlaylistName;
@@ -195,7 +192,6 @@ class Playlists {
       `;
     },
 
-    // playlistsGrid
     playlistsGrid: () => {
       const state = this.ui.state;
       if (!state.playlists.length) {
@@ -230,7 +226,6 @@ class Playlists {
       `;
     },
 
-    // playlistViewer
     playlistViewer: (name) => {
       const state = this.ui.state;
       const playlist = state.playlists.find((p) => p.name === name);
@@ -270,21 +265,11 @@ class Playlists {
   };
 
   // Backward-compatible API for existing route handlers.
-  viewPlaylist(...args) {
-    return this.controls.viewPlaylist(...args);
-  }
-  openCreateModal(...args) {
-    return this.controls.openCreateModal(...args);
-  }
-  render(...args) {
-    return this.views.render(...args);
-  }
-  playlistsGrid(...args) {
-    return this.views.playlistsGrid(...args);
-  }
-  playlistViewer(...args) {
-    return this.views.playlistViewer(...args);
-  }
+  viewPlaylist(...args) { return this.controls.viewPlaylist(...args); }
+  openCreateModal(...args) { return this.controls.openCreateModal(...args); }
+  render(...args) { return this.views.render(...args); }
+  playlistsGrid(...args) { return this.views.playlistsGrid(...args); }
+  playlistViewer(...args) { return this.views.playlistViewer(...args); }
 }
 
 
