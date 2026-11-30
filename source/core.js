@@ -341,16 +341,6 @@ class ColorExtractor {
     };
   }
 
-
-
-
-
-
-
-
-
-
-
   // COLORS: organized original implementations.
   colors = {
     // extract
@@ -682,12 +672,6 @@ class PersistenceManager {
     }
     this.bind();
   }
-
-
-
-
-
-
 
   // LIFECYCLE: organized original implementations.
   lifecycle = {
