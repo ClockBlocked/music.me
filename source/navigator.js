@@ -282,62 +282,7 @@ class AppNavigator {
     this._breadcrumbHidden = false;
   }
 
-  pathFor(page, opts = {}) {
-    switch (page) {
-      case "home":
-        return "/home/";
 
-      case "library":
-        return this._libraryPath(opts);
-
-      case "favorites": {
-        const tab = opts.tab || this.state.favoritesTab || "songs";
-        return `/favorites/${tab}/`;
-      }
-
-      case "playlists":
-        return "/playlists/";
-
-      case "playlist": {
-        const id = opts.id || this.state.selectedPlaylistId;
-        return id ? `/playlist/${id}/` : "/playlists/";
-      }
-
-      case "editPlaylist": {
-        const id = opts.id || this.state.editingPlaylistId;
-        return id ? `/playlist/${id}/edit/` : "/playlists/";
-      }
-
-      case "createPlaylist":
-        return "/playlists/new/";
-
-      case "artist": {
-        const artistId = opts.artistId;
-        if (!artistId) return "/home/";
-        const albumId = opts.albumId;
-        return albumId
-          ? `/artist/${artistId}/album/${albumId}/`
-          : `/artist/${artistId}/`;
-      }
-
-      default:
-        return "/home/";
-    }
-  }
-
-  _libraryPath(opts = {}) {
-    const library = this.ui.libraryPage;
-    const view = opts.view || library?.view || "overview";
-    const sort = opts.sort || library?.sort || "recent";
-    const filter = opts.filter || library?.filter || { type: "all", value: null, label: "" };
-
-    if (sort === "mostPlayed" && view === "albums") return "/library/top/albums/";
-    if (sort === "mostPlayed" && view === "artists") return "/library/top/artists/";
-    if (sort === "mostPlayed") return "/library/mostplayed/";
-    if (view === "artists" && filter.type === "all" && filter.value === null) return "/library/artists/all/";
-    if (view && view !== "overview") return `/library/${view}/`;
-    return "/library/";
-  }
 
   // ----------------------------------------------
   // Convenience navigators
@@ -351,535 +296,629 @@ class AppNavigator {
   goCreatePlaylist()          { return this.go("createPlaylist"); }
   goArtist(artistId, albumId) { return this.go("artist", { artistId, albumId }); }
 
-  go(page, opts = {}) {
-    if (
-      page === "artist" &&
-      this.state.currentPage === "artist" &&
-      opts.artistId &&
-      String(this.state.artistId) === String(opts.artistId)
-    ) {
-      return this.switchAlbum(opts.artistId, opts.albumId);
-    }
-    return this._commit(page, opts);
-  }
-
-  async switchAlbum(artistId, albumId) {
-    const state = this.state;
-    const ui = this.ui;
-
-    const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
-    if (!artist) return;
-
-    const album = await window.MusicStore.loadAlbum(artistId, albumId).catch(() => null);
-    if (!album) return;
-
-    this._push(this.pathFor("artist", { artistId, albumId }), {
-      page: "artist", artistId, albumId,
-    });
-    state.selectedAlbumId = albumId;
-    state.selectedAlbumName = album.album;
-
-    this.updateTitle();
-    this.updateBreadcrumbs();
-
-    const coverEl = document.querySelector(".hero-cover");
-    const songsEl = document.querySelector('[data-list="songs"]');
-    const aboutEl = document.querySelector('[data-page="artist"] [data-area="about"]');
-
-    const group = Spinner.showIn([coverEl, songsEl, aboutEl].filter(Boolean), {
-      ...AppNavigator.ALBUM_SPINNER,
-      label: "Loading album…",
-    });
-    this._activeGroup = group;
-
-    setTimeout(() => {
-      this._swapArtistSections(artist, album);
-      group.hide();
-      setTimeout(() => group.remove(), 400);
-      if (this._activeGroup === group) this._activeGroup = null;
-    }, 60);
-  }
-
-  _swapArtistSections(artist, album) {
-    const ui = this.ui;
-    const artistPage = ui.artistPage;
-
-    const coverEl = document.querySelector(".hero-cover");
-    if (coverEl && album.coverUrl) {
-      const img = coverEl.querySelector("img");
-      if (img) {
-        const newImg = new Image();
-        newImg.onload = () => {
-          img.src = album.coverUrl;
-        };
-        newImg.src = album.coverUrl;
-      }
-    }
-
-    const songsEl = document.querySelector('[data-list="songs"]');
-    if (songsEl && artistPage?.createSongRow) {
-      Utils.flowSwap(
-        songsEl,
-        `
-      <div class="header">
-        <div class="left">
-          <span class="badge">${album.sold || "Double Platinum"}</span>
-          <span class="year">${album.year || "2024"}</span>
-        </div>
-        <span class="hint">Double-click</span>
-      </div>
-      <div class="body">
-        ${album.songs.map((song, i) => artistPage.createSongRow(song, i, artist, album)).join("")}
-      </div>
-    `
-      );
-    }
-
-    const aboutEl = document.querySelector('[data-page="artist"] [data-area="about"]');
-    if (aboutEl && artistPage?.aboutSection) {
-      Utils.flowSwap(aboutEl, artistPage.aboutSection(artist, album));
-      setTimeout(() => {
-        aboutEl.querySelectorAll(".tab").forEach((btn) => {
-          btn.classList.toggle("active", IdUtils.norm(btn.dataset.albumId) === IdUtils.norm(album.id));
-        });
-      }, 180);
-    }
-
-    const heroOverlay = document.querySelector(".hero-overlay .album-title");
-    if (heroOverlay) {
-      heroOverlay.textContent = album.album;
-    }
-
-    const trackCount = document.querySelector(".hero-overlay .track-count");
-    if (trackCount) {
-      trackCount.textContent = `${album.songs.length} track${album.songs.length === 1 ? "" : "s"}`;
-    }
-
-    ui.contentEvents?.attachContentEvents?.();
-    window.dispatchEvent(new CustomEvent("mybeats:album-swapped", {
-      detail: { artistId: artist.id, albumId: album.id },
-    }));
-  }
-
-  _pageTransition(page, opts = {}) {
-    if (this._navigating) return;
-    return this._commit(page, opts);
-  }
-
-  async _commit(page, opts = {}) {
-    const state = this.state;
-    const ui = this.ui;
-
-    // Load the destination before changing the URL or current page.
-    await ui.ensurePage(page);
-
-    if (state.isDrawerOpen) ui.closePlayerDrawer?.();
-
-    let artist = null;
-    let resolvedArtistId = opts.artistId || null;
-    if (resolvedArtistId) {
-      artist = state.getArtistById(resolvedArtistId);
-      if (!artist) {
-        artist = (window.MusicStore?.index || []).find(
-          (a) => String(a.artist) === String(resolvedArtistId)
-        );
-        if (artist) resolvedArtistId = artist.id;
-      }
-    }
-
-    let album = null;
-    let resolvedAlbumId = opts.albumId || null;
-    if (resolvedAlbumId) {
-      album = state.getAlbumById(resolvedAlbumId);
-      if (album && artist && String(album.artistId) !== String(resolvedArtistId)) {
-        album = null;
-      }
-    }
-
-    if (state.currentPage === "createPlaylist" && page !== "createPlaylist") {
-      state.draftPlaylist = null;
-    }
-
-    if (page === "createPlaylist" && !state.draftPlaylist) {
-      ui.createPlaylistPage?.reset?.();
-    }
-
-    state.currentPage = page;
-    state.artistId = resolvedArtistId;
-    state.artistPageName = artist?.artist || null;
-    state.selectedAlbumId = resolvedAlbumId;
-    state.selectedAlbumName = album?.album || null;
-    state.isSearchOpen = false;
-    state.isCreatingPlaylist = page === "createPlaylist";
-
-    if (page !== "playlists" && page !== "editPlaylist") {
-      state.selectedPlaylistName = null;
-    }
-    if (page !== "editPlaylist") {
-      state.editingPlaylistId = null;
-    }
-
-    const url = this.pathFor(page, {
-      ...opts,
-      artistId: resolvedArtistId,
-      albumId: resolvedAlbumId,
-      id: opts.id || state.editingPlaylistId,
-    });
-    this._push(url, {
-      page,
-      artistId: resolvedArtistId,
-      albumId: resolvedAlbumId,
-      id: opts.id || state.editingPlaylistId || null,
-    });
-
-    this.updateTitle();
-    this.updateActiveNav();
-    this.updateBreadcrumbs();
-
-    ui.render();
-  }
-
-  _normalize(path) {
-    if (!path) return "/";
-    const stripped = path.replace(/\/+$/, "");
-    return stripped === "" ? "/" : stripped;
-  }
-
-  _push(url, stateObj = {}) {
-    const current = this._normalize(window.location.pathname);
-    const target = this._normalize(url);
-    const hasSearch = !!window.location.search;
-    if (current === target && !hasSearch) return;
-    history.pushState(stateObj, "", url);
-  }
-
-  async syncFromUrl() {
-    const parts = window.location.pathname.split("/").filter((p) => p);
-    const params = new URLSearchParams(window.location.search);
-    const deepLinkSong = params.get("song");
-
-    const state = this.state;
-    state.pendingDeepLinkSong = null;
-    state.editingPlaylistId = null;
-
-    state.selectedPlaylistName = null;
-    state.selectedPlaylistId = null;
-    state.isCreatingPlaylist = false;
-    state.artistId = null;
-    state.artistPageName = null;
-    state.selectedAlbumId = null;
-    state.selectedAlbumName = null;
-
-    if (!parts.length || parts[0] === "home") {
-      state.currentPage = "home";
-    } else {
-      const page = parts[0];
-      switch (page) {
-        case "library":
-          state.currentPage = "library";
-          await this.ui.ensurePage("library");
-          this._parseLibrary(parts.slice(1));
-          break;
-
-        case "discover":
-          state.currentPage = "library";
-          await this.ui.ensurePage("library");
-          this._parseDiscover(parts.slice(1));
-          break;
-
-        case "favorites":
-          state.currentPage = "favorites";
-          state.favoritesTab = parts[1] || "songs";
-          break;
-
-        case "playlist":
-          this._parsePlaylist(parts, deepLinkSong);
-          break;
-
-        case "playlists":
-          if (parts[1] === "new") {
-            state.currentPage = "createPlaylist";
-            state.isCreatingPlaylist = true;
-            this.ui.createPlaylistPage?.reset?.();
-          } else {
-            state.currentPage = "playlists";
-          }
-          break;
-
-        case "artist":
-          await this._parseArtist(parts, deepLinkSong);
-          break;
-
-        default:
-          state.currentPage = "discover";
-      }
-    }
-
-    await this.ui.ensurePage(state.currentPage);
-    this.updateActiveNav();
-    this.updateBreadcrumbs();
-    this.updateTitle();
-    this.ui.render();
-  }
-
-  _parsePlaylist(parts, deepLinkSong) {
-    const state = this.state;
-    if (!parts[1]) { state.currentPage = "404"; return; }
-
-    const playlistId = parts[1];
-    const norm = IdUtils.norm(playlistId);
-    const playlist = state.playlists.find((p) => IdUtils.norm(p.id) === norm);
-
-    if (parts[2] === "edit" && playlist) {
-      state.currentPage = "editPlaylist";
-      state.editingPlaylistId = playlistId;
-      state.selectedPlaylistName = playlist.name;
-      state.selectedPlaylistId = playlistId;
-    } else if (parts[2] === "edit") {
-      state.currentPage = "404";
-    } else {
-      state.currentPage = "playlists";
-      state.selectedPlaylistName = playlist?.name || null;
-      state.selectedPlaylistId = playlist ? playlistId : null;
-    }
-    if (deepLinkSong) state.pendingDeepLinkSong = deepLinkSong;
-  }
-
-  async _parseArtist(parts, deepLinkSong) {
-    const state = this.state;
-    if (!parts[1]) { state.currentPage = "404"; return; }
-
-    const artistId = parts[1];
-    const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
-    if (!artist) { state.currentPage = "404"; return; }
-
-    state.currentPage = "artist";
-    state.artistId = artistId;
-    state.artistPageName = artist.artist;
-
-    if (parts[2] === "album" && parts[3]) {
-      const albumId = parts[3];
-      const album = artist.albums.find((a) => IdUtils.norm(a.id) === IdUtils.norm(albumId));
-      state.selectedAlbumId = album ? albumId : null;
-      state.selectedAlbumName = album?.title || album?.album || null;
-    }
-
-    if (deepLinkSong) state.pendingDeepLinkSong = deepLinkSong;
-  }
-
-  _parseLibrary(parts) {
-    const library = this.ui.libraryPage;
-    if (!library) return;
-
-    library.view = "overview";
-    library.filter = { type: "all", value: null, label: "" };
-    library.sort = "recent";
-    library.mode = "grid";
-    library.query = "";
-
-    if (!parts.length) return;
-
-    const a = parts[0];
-    const b = parts[1];
-    const views = ["overview", "songs", "albums", "artists", "playlists", "genres"];
-
-    if (a === "top" && b && views.includes(b)) {
-      library.view = b;
-      library.sort = "mostPlayed";
-      return;
-    }
-    if (a === "mostplayed") {
-      library.view = "songs";
-      library.sort = "mostPlayed";
-      return;
-    }
-    if (a === "artists" && b === "all") {
-      library.view = "artists";
-      library.filter = { type: "all", value: null, label: "" };
-      return;
-    }
-    if (a === "artists" && b) {
-      library.view = "artists";
-      library.filter = { type: "artist", value: b, label: b };
-      return;
-    }
-    if (a === "genres" && b) {
-      library.view = "genres";
-      library.filter = { type: "genre", value: b, label: b };
-      return;
-    }
-    if (a === "year" && b) {
-      library.view = "albums";
-      library.filter = { type: "year", value: b, label: b };
-      return;
-    }
-    if (a === "decade" && b) {
-      library.view = "albums";
-      library.filter = { type: "decade", value: b, label: b + "s" };
-      return;
-    }
-    if (views.includes(a)) {
-      library.view = a;
-    }
-  }
-
-  _parseDiscover(parts) {
-    const library = this.ui.libraryPage;
-    if (!library) return;
-
-    library.view = "overview";
-    library.filter = { type: "all", value: null, label: "" };
-    library.sort = "recent";
-    library.mode = "grid";
-    library.query = "";
-
-    if (!parts.length) return;
-    const a = parts[0];
-    if (a === "artists") library.view = "artists";
-    else if (a === "albums") library.view = "albums";
-    else if (a === "songs") library.view = "songs";
-    else if (a === "genres") library.view = "genres";
-  }
-
-  onPopState() {
-    this.syncFromUrl();
-  }
-
-  updateActiveNav() {
-    document.querySelectorAll("nav .link[data-nav]").forEach((link) => {
-      const isPlaylistsArea =
-        this.state.currentPage === "createPlaylist" ||
-        this.state.currentPage === "editPlaylist" ||
-        this.state.currentPage === "playlist";
-      const target = isPlaylistsArea ? "playlists" : this.state.currentPage;
-      link.classList.toggle("active", link.dataset.nav === target);
-    });
-  }
-
-  updateTitle() {
-    const state = this.state;
-    const page = state.currentPage;
-    const tab = state.favoritesTab || "songs";
-    const artist = state.artistId ? state.getArtistById(state.artistId) : null;
-    const album = state.selectedAlbumId ? state.getAlbumById(state.selectedAlbumId) : null;
-
-    const titles = {
-      home: "MyBeats — Home",
-      library: "MyBeats — Library",
-      favorites: `MyBeats — Favorites / ${tab.charAt(0).toUpperCase() + tab.slice(1)}`,
-      playlists: state.selectedPlaylistName
-        ? `MyBeats — Playlist: ${state.selectedPlaylistName}`
-        : "MyBeats — Playlists",
-      editPlaylist: state.selectedPlaylistName
-        ? `MyBeats — Edit: ${state.selectedPlaylistName}`
-        : "MyBeats — Playlists",
-      createPlaylist: "MyBeats — New Playlist",
-      artist: artist
-        ? album
-          ? `MyBeats — ${artist.artist} / ${album.album}`
-          : `MyBeats — ${artist.artist}`
-        : "MyBeats",
-    };
-
-    document.title = titles[page] ?? "MyBeats";
-  }
-
-  updateBreadcrumbs() {
-    const container = document.getElementById("breadcrumb-items");
-    if (!container) return;
-
-    const crumbs = this.getBreadcrumbs();
-    const existing = container.querySelectorAll(".item, .sep");
-
-    if (existing.length > 0) {
-      existing.forEach((item) => item.classList.add("removing"));
-      setTimeout(() => this._renderCrumbs(container, crumbs), 350);
-    } else {
-      this._renderCrumbs(container, crumbs);
-    }
-  }
-
-  _renderCrumbs(container, crumbs) {
-    if (!crumbs.length) {
-      container.innerHTML = '<span class="item active">Home</span>';
-      return;
-    }
-    container.innerHTML = crumbs
-      .map((crumb, i) => {
-        const isLast = i === crumbs.length - 1;
-        return `
-          <span class="item ${isLast ? "active" : ""}" style="--i: ${i};">
-            ${crumb}
-          </span>
-          ${!isLast ? `<span class="sep" style="--i: ${i};">›</span>` : ""}
-        `;
-      })
-      .join("");
-  }
-
-  getBreadcrumbs() {
-    const crumbs = [];
-    const state = this.state;
-    const page = state.currentPage;
-    const library = this.ui.libraryPage;
-
-    if (page === "home") {
-      crumbs.push("Home");
-    } else if (page === "library") {
-      crumbs.push("Library");
-      if (library) {
-        const view = library.view || "overview";
-        const sort = library.sort || "recent";
-        const filter = library.filter || { type: "all", value: null, label: "" };
-
-        if (sort === "mostPlayed" && view === "albums") crumbs.push("Top", "Albums");
-        else if (sort === "mostPlayed" && view === "artists") crumbs.push("Top", "Artists");
-        else if (sort === "mostPlayed") crumbs.push("Most Played");
-        else if (view && view !== "overview") {
-          crumbs.push(view.charAt(0).toUpperCase() + view.slice(1));
-          if (view === "artists" && filter.type === "all" && filter.value === null) crumbs.push("All");
-          else if (filter.type !== "all" && filter.label) crumbs.push(filter.label);
-        }
-      }
-    } else if (page === "favorites") {
-      const tab = state.favoritesTab || "songs";
-      crumbs.push("Library", "Favorites", tab.charAt(0).toUpperCase() + tab.slice(1));
-    } else if (page === "playlists") {
-      crumbs.push("Library", "Playlists");
-      if (state.selectedPlaylistName) crumbs.push(state.selectedPlaylistName);
-    } else if (page === "createPlaylist") {
-      crumbs.push("Library", "Playlists", "New");
-    } else if (page === "editPlaylist") {
-      crumbs.push("Library", "Playlists");
-      if (state.selectedPlaylistName) crumbs.push(state.selectedPlaylistName);
-      crumbs.push("Edit");
-    } else if (page === "artist") {
-      crumbs.push("Artists");
-      if (state.artistPageName) crumbs.push(state.artistPageName);
-      if (state.selectedAlbumName) crumbs.push(state.selectedAlbumName);
-    }
-
-    return crumbs;
-  }
-
-  toggleBreadcrumb() {
-    const nav = document.querySelector('[data-navbar="breadcrumbs"]');
-    if (!nav) return;
-    this._breadcrumbHidden = !this._breadcrumbHidden;
-    nav.classList.toggle("hide", this._breadcrumbHidden);
-  }
-
-  setUrl(page, artistId, albumId) {
-    this._push(this.pathFor(page, { artistId, albumId }));
-  }
-
   normalizePath(path) { return this._normalize(path); }
   handlePopState()    { return this.onPopState(); }
   syncWithUrl()       { return this.syncFromUrl(); }
 
-  goTo(page, artistId, albumId) {
-    return this.go(page, { artistId, albumId });
-  }
+  // NAVIGATION: cohesive behavior and related operations.
+  navigation = {
+    go: (page, opts = {}) => {
+      if (
+        page === "artist" &&
+        this.state.currentPage === "artist" &&
+        opts.artistId &&
+        String(this.state.artistId) === String(opts.artistId)
+      ) {
+        return this.switchAlbum(opts.artistId, opts.albumId);
+      }
+      return this._commit(page, opts);
+    },
+
+    switchAlbum: async (artistId, albumId) => {
+      const state = this.state;
+      const ui = this.ui;
+
+      const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
+      if (!artist) return;
+
+      const album = await window.MusicStore.loadAlbum(artistId, albumId).catch(() => null);
+      if (!album) return;
+
+      this._push(this.pathFor("artist", { artistId, albumId }), {
+        page: "artist", artistId, albumId,
+      });
+      state.selectedAlbumId = albumId;
+      state.selectedAlbumName = album.album;
+
+      this.updateTitle();
+      this.updateBreadcrumbs();
+
+      const coverEl = document.querySelector(".hero-cover");
+      const songsEl = document.querySelector('[data-list="songs"]');
+      const aboutEl = document.querySelector('[data-page="artist"] [data-area="about"]');
+
+      const group = Spinner.showIn([coverEl, songsEl, aboutEl].filter(Boolean), {
+        ...AppNavigator.ALBUM_SPINNER,
+        label: "Loading album…",
+      });
+      this._activeGroup = group;
+
+      setTimeout(() => {
+        this._swapArtistSections(artist, album);
+        group.hide();
+        setTimeout(() => group.remove(), 400);
+        if (this._activeGroup === group) this._activeGroup = null;
+      }, 60);
+    },
+
+    _pageTransition: (page, opts = {}) => {
+      if (this._navigating) return;
+      return this._commit(page, opts);
+    },
+
+    _commit: async (page, opts = {}) => {
+      const state = this.state;
+      const ui = this.ui;
+
+      // Load the destination before changing the URL or current page.
+      await ui.ensurePage(page);
+
+      if (state.isDrawerOpen) ui.closePlayerDrawer?.();
+
+      let artist = null;
+      let resolvedArtistId = opts.artistId || null;
+      if (resolvedArtistId) {
+        artist = state.getArtistById(resolvedArtistId);
+        if (!artist) {
+          artist = (window.MusicStore?.index || []).find(
+            (a) => String(a.artist) === String(resolvedArtistId)
+          );
+          if (artist) resolvedArtistId = artist.id;
+        }
+      }
+
+      let album = null;
+      let resolvedAlbumId = opts.albumId || null;
+      if (resolvedAlbumId) {
+        album = state.getAlbumById(resolvedAlbumId);
+        if (album && artist && String(album.artistId) !== String(resolvedArtistId)) {
+          album = null;
+        }
+      }
+
+      if (state.currentPage === "createPlaylist" && page !== "createPlaylist") {
+        state.draftPlaylist = null;
+      }
+
+      if (page === "createPlaylist" && !state.draftPlaylist) {
+        ui.createPlaylistPage?.reset?.();
+      }
+
+      state.currentPage = page;
+      state.artistId = resolvedArtistId;
+      state.artistPageName = artist?.artist || null;
+      state.selectedAlbumId = resolvedAlbumId;
+      state.selectedAlbumName = album?.album || null;
+      state.isSearchOpen = false;
+      state.isCreatingPlaylist = page === "createPlaylist";
+
+      if (page !== "playlists" && page !== "editPlaylist") {
+        state.selectedPlaylistName = null;
+      }
+      if (page !== "editPlaylist") {
+        state.editingPlaylistId = null;
+      }
+
+      const url = this.pathFor(page, {
+        ...opts,
+        artistId: resolvedArtistId,
+        albumId: resolvedAlbumId,
+        id: opts.id || state.editingPlaylistId,
+      });
+      this._push(url, {
+        page,
+        artistId: resolvedArtistId,
+        albumId: resolvedAlbumId,
+        id: opts.id || state.editingPlaylistId || null,
+      });
+
+      this.updateTitle();
+      this.updateActiveNav();
+      this.updateBreadcrumbs();
+
+      ui.render();
+    },
+
+    setUrl: (page, artistId, albumId) => {
+      this._push(this.pathFor(page, { artistId, albumId }));
+    },
+
+    goTo: (page, artistId, albumId) => {
+      return this.go(page, { artistId, albumId });
+    },
+  };
+
+  // ROUTES: cohesive behavior and related operations.
+  routes = {
+    pathFor: (page, opts = {}) => {
+      switch (page) {
+        case "home":
+          return "/home/";
+
+        case "library":
+          return this._libraryPath(opts);
+
+        case "favorites": {
+          const tab = opts.tab || this.state.favoritesTab || "songs";
+          return `/favorites/${tab}/`;
+        }
+
+        case "playlists":
+          return "/playlists/";
+
+        case "playlist": {
+          const id = opts.id || this.state.selectedPlaylistId;
+          return id ? `/playlist/${id}/` : "/playlists/";
+        }
+
+        case "editPlaylist": {
+          const id = opts.id || this.state.editingPlaylistId;
+          return id ? `/playlist/${id}/edit/` : "/playlists/";
+        }
+
+        case "createPlaylist":
+          return "/playlists/new/";
+
+        case "artist": {
+          const artistId = opts.artistId;
+          if (!artistId) return "/home/";
+          const albumId = opts.albumId;
+          return albumId
+            ? `/artist/${artistId}/album/${albumId}/`
+            : `/artist/${artistId}/`;
+        }
+
+        default:
+          return "/home/";
+      }
+    },
+
+    _libraryPath: (opts = {}) => {
+      const library = this.ui.libraryPage;
+      const view = opts.view || library?.view || "overview";
+      const sort = opts.sort || library?.sort || "recent";
+      const filter = opts.filter || library?.filter || { type: "all", value: null, label: "" };
+
+      if (sort === "mostPlayed" && view === "albums") return "/library/top/albums/";
+      if (sort === "mostPlayed" && view === "artists") return "/library/top/artists/";
+      if (sort === "mostPlayed") return "/library/mostplayed/";
+      if (view === "artists" && filter.type === "all" && filter.value === null) return "/library/artists/all/";
+      if (view && view !== "overview") return `/library/${view}/`;
+      return "/library/";
+    },
+
+    _swapArtistSections: (artist, album) => {
+      const ui = this.ui;
+      const artistPage = ui.artistPage;
+
+      const coverEl = document.querySelector(".hero-cover");
+      if (coverEl && album.coverUrl) {
+        const img = coverEl.querySelector("img");
+        if (img) {
+          const newImg = new Image();
+          newImg.onload = () => {
+            img.src = album.coverUrl;
+          };
+          newImg.src = album.coverUrl;
+        }
+      }
+
+      const songsEl = document.querySelector('[data-list="songs"]');
+      if (songsEl && artistPage?.createSongRow) {
+        Utils.flowSwap(
+          songsEl,
+          `
+        <div class="header">
+          <div class="left">
+            <span class="badge">${album.sold || "Double Platinum"}</span>
+            <span class="year">${album.year || "2024"}</span>
+          </div>
+          <span class="hint">Double-click</span>
+        </div>
+        <div class="body">
+          ${album.songs.map((song, i) => artistPage.createSongRow(song, i, artist, album)).join("")}
+        </div>
+      `
+        );
+      }
+
+      const aboutEl = document.querySelector('[data-page="artist"] [data-area="about"]');
+      if (aboutEl && artistPage?.aboutSection) {
+        Utils.flowSwap(aboutEl, artistPage.aboutSection(artist, album));
+        setTimeout(() => {
+          aboutEl.querySelectorAll(".tab").forEach((btn) => {
+            btn.classList.toggle("active", IdUtils.norm(btn.dataset.albumId) === IdUtils.norm(album.id));
+          });
+        }, 180);
+      }
+
+      const heroOverlay = document.querySelector(".hero-overlay .album-title");
+      if (heroOverlay) {
+        heroOverlay.textContent = album.album;
+      }
+
+      const trackCount = document.querySelector(".hero-overlay .track-count");
+      if (trackCount) {
+        trackCount.textContent = `${album.songs.length} track${album.songs.length === 1 ? "" : "s"}`;
+      }
+
+      ui.contentEvents?.attachContentEvents?.();
+      window.dispatchEvent(new CustomEvent("mybeats:album-swapped", {
+        detail: { artistId: artist.id, albumId: album.id },
+      }));
+    },
+
+    _parsePlaylist: (parts, deepLinkSong) => {
+      const state = this.state;
+      if (!parts[1]) { state.currentPage = "404"; return; }
+
+      const playlistId = parts[1];
+      const norm = IdUtils.norm(playlistId);
+      const playlist = state.playlists.find((p) => IdUtils.norm(p.id) === norm);
+
+      if (parts[2] === "edit" && playlist) {
+        state.currentPage = "editPlaylist";
+        state.editingPlaylistId = playlistId;
+        state.selectedPlaylistName = playlist.name;
+        state.selectedPlaylistId = playlistId;
+      } else if (parts[2] === "edit") {
+        state.currentPage = "404";
+      } else {
+        state.currentPage = "playlists";
+        state.selectedPlaylistName = playlist?.name || null;
+        state.selectedPlaylistId = playlist ? playlistId : null;
+      }
+      if (deepLinkSong) state.pendingDeepLinkSong = deepLinkSong;
+    },
+
+    _parseArtist: async (parts, deepLinkSong) => {
+      const state = this.state;
+      if (!parts[1]) { state.currentPage = "404"; return; }
+
+      const artistId = parts[1];
+      const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
+      if (!artist) { state.currentPage = "404"; return; }
+
+      state.currentPage = "artist";
+      state.artistId = artistId;
+      state.artistPageName = artist.artist;
+
+      if (parts[2] === "album" && parts[3]) {
+        const albumId = parts[3];
+        const album = artist.albums.find((a) => IdUtils.norm(a.id) === IdUtils.norm(albumId));
+        state.selectedAlbumId = album ? albumId : null;
+        state.selectedAlbumName = album?.title || album?.album || null;
+      }
+
+      if (deepLinkSong) state.pendingDeepLinkSong = deepLinkSong;
+    },
+
+    _parseLibrary: (parts) => {
+      const library = this.ui.libraryPage;
+      if (!library) return;
+
+      library.view = "overview";
+      library.filter = { type: "all", value: null, label: "" };
+      library.sort = "recent";
+      library.mode = "grid";
+      library.query = "";
+
+      if (!parts.length) return;
+
+      const a = parts[0];
+      const b = parts[1];
+      const views = ["overview", "songs", "albums", "artists", "playlists", "genres"];
+
+      if (a === "top" && b && views.includes(b)) {
+        library.view = b;
+        library.sort = "mostPlayed";
+        return;
+      }
+      if (a === "mostplayed") {
+        library.view = "songs";
+        library.sort = "mostPlayed";
+        return;
+      }
+      if (a === "artists" && b === "all") {
+        library.view = "artists";
+        library.filter = { type: "all", value: null, label: "" };
+        return;
+      }
+      if (a === "artists" && b) {
+        library.view = "artists";
+        library.filter = { type: "artist", value: b, label: b };
+        return;
+      }
+      if (a === "genres" && b) {
+        library.view = "genres";
+        library.filter = { type: "genre", value: b, label: b };
+        return;
+      }
+      if (a === "year" && b) {
+        library.view = "albums";
+        library.filter = { type: "year", value: b, label: b };
+        return;
+      }
+      if (a === "decade" && b) {
+        library.view = "albums";
+        library.filter = { type: "decade", value: b, label: b + "s" };
+        return;
+      }
+      if (views.includes(a)) {
+        library.view = a;
+      }
+    },
+
+    _parseDiscover: (parts) => {
+      const library = this.ui.libraryPage;
+      if (!library) return;
+
+      library.view = "overview";
+      library.filter = { type: "all", value: null, label: "" };
+      library.sort = "recent";
+      library.mode = "grid";
+      library.query = "";
+
+      if (!parts.length) return;
+      const a = parts[0];
+      if (a === "artists") library.view = "artists";
+      else if (a === "albums") library.view = "albums";
+      else if (a === "songs") library.view = "songs";
+      else if (a === "genres") library.view = "genres";
+    },
+  };
+
+  // SYNC: cohesive behavior and related operations.
+  sync = {
+    syncFromUrl: async () => {
+      const parts = window.location.pathname.split("/").filter((p) => p);
+      const params = new URLSearchParams(window.location.search);
+      const deepLinkSong = params.get("song");
+
+      const state = this.state;
+      state.pendingDeepLinkSong = null;
+      state.editingPlaylistId = null;
+
+      state.selectedPlaylistName = null;
+      state.selectedPlaylistId = null;
+      state.isCreatingPlaylist = false;
+      state.artistId = null;
+      state.artistPageName = null;
+      state.selectedAlbumId = null;
+      state.selectedAlbumName = null;
+
+      if (!parts.length || parts[0] === "home") {
+        state.currentPage = "home";
+      } else {
+        const page = parts[0];
+        switch (page) {
+          case "library":
+            state.currentPage = "library";
+            await this.ui.ensurePage("library");
+            this._parseLibrary(parts.slice(1));
+            break;
+
+          case "discover":
+            state.currentPage = "library";
+            await this.ui.ensurePage("library");
+            this._parseDiscover(parts.slice(1));
+            break;
+
+          case "favorites":
+            state.currentPage = "favorites";
+            state.favoritesTab = parts[1] || "songs";
+            break;
+
+          case "playlist":
+            this._parsePlaylist(parts, deepLinkSong);
+            break;
+
+          case "playlists":
+            if (parts[1] === "new") {
+              state.currentPage = "createPlaylist";
+              state.isCreatingPlaylist = true;
+              this.ui.createPlaylistPage?.reset?.();
+            } else {
+              state.currentPage = "playlists";
+            }
+            break;
+
+          case "artist":
+            await this._parseArtist(parts, deepLinkSong);
+            break;
+
+          default:
+            state.currentPage = "discover";
+        }
+      }
+
+      await this.ui.ensurePage(state.currentPage);
+      this.updateActiveNav();
+      this.updateBreadcrumbs();
+      this.updateTitle();
+      this.ui.render();
+    },
+
+    onPopState: () => {
+      this.syncFromUrl();
+    },
+
+    updateActiveNav: () => {
+      document.querySelectorAll("nav .link[data-nav]").forEach((link) => {
+        const isPlaylistsArea =
+          this.state.currentPage === "createPlaylist" ||
+          this.state.currentPage === "editPlaylist" ||
+          this.state.currentPage === "playlist";
+        const target = isPlaylistsArea ? "playlists" : this.state.currentPage;
+        link.classList.toggle("active", link.dataset.nav === target);
+      });
+    },
+
+    updateTitle: () => {
+      const state = this.state;
+      const page = state.currentPage;
+      const tab = state.favoritesTab || "songs";
+      const artist = state.artistId ? state.getArtistById(state.artistId) : null;
+      const album = state.selectedAlbumId ? state.getAlbumById(state.selectedAlbumId) : null;
+
+      const titles = {
+        home: "MyBeats — Home",
+        library: "MyBeats — Library",
+        favorites: `MyBeats — Favorites / ${tab.charAt(0).toUpperCase() + tab.slice(1)}`,
+        playlists: state.selectedPlaylistName
+          ? `MyBeats — Playlist: ${state.selectedPlaylistName}`
+          : "MyBeats — Playlists",
+        editPlaylist: state.selectedPlaylistName
+          ? `MyBeats — Edit: ${state.selectedPlaylistName}`
+          : "MyBeats — Playlists",
+        createPlaylist: "MyBeats — New Playlist",
+        artist: artist
+          ? album
+            ? `MyBeats — ${artist.artist} / ${album.album}`
+            : `MyBeats — ${artist.artist}`
+          : "MyBeats",
+      };
+
+      document.title = titles[page] ?? "MyBeats";
+    },
+
+    updateBreadcrumbs: () => {
+      const container = document.getElementById("breadcrumb-items");
+      if (!container) return;
+
+      const crumbs = this.getBreadcrumbs();
+      const existing = container.querySelectorAll(".item, .sep");
+
+      if (existing.length > 0) {
+        existing.forEach((item) => item.classList.add("removing"));
+        setTimeout(() => this._renderCrumbs(container, crumbs), 350);
+      } else {
+        this._renderCrumbs(container, crumbs);
+      }
+    },
+
+    toggleBreadcrumb: () => {
+      const nav = document.querySelector('[data-navbar="breadcrumbs"]');
+      if (!nav) return;
+      this._breadcrumbHidden = !this._breadcrumbHidden;
+      nav.classList.toggle("hide", this._breadcrumbHidden);
+    },
+  };
+
+  // UTILS: cohesive behavior and related operations.
+  utils = {
+    _normalize: (path) => {
+      if (!path) return "/";
+      const stripped = path.replace(/\/+$/, "");
+      return stripped === "" ? "/" : stripped;
+    },
+
+    _push: (url, stateObj = {}) => {
+      const current = this._normalize(window.location.pathname);
+      const target = this._normalize(url);
+      const hasSearch = !!window.location.search;
+      if (current === target && !hasSearch) return;
+      history.pushState(stateObj, "", url);
+    },
+
+    _renderCrumbs: (container, crumbs) => {
+      if (!crumbs.length) {
+        container.innerHTML = '<span class="item active">Home</span>';
+        return;
+      }
+      container.innerHTML = crumbs
+        .map((crumb, i) => {
+          const isLast = i === crumbs.length - 1;
+          return `
+            <span class="item ${isLast ? "active" : ""}" style="--i: ${i};">
+              ${crumb}
+            </span>
+            ${!isLast ? `<span class="sep" style="--i: ${i};">›</span>` : ""}
+          `;
+        })
+        .join("");
+    },
+
+    getBreadcrumbs: () => {
+      const crumbs = [];
+      const state = this.state;
+      const page = state.currentPage;
+      const library = this.ui.libraryPage;
+
+      if (page === "home") {
+        crumbs.push("Home");
+      } else if (page === "library") {
+        crumbs.push("Library");
+        if (library) {
+          const view = library.view || "overview";
+          const sort = library.sort || "recent";
+          const filter = library.filter || { type: "all", value: null, label: "" };
+
+          if (sort === "mostPlayed" && view === "albums") crumbs.push("Top", "Albums");
+          else if (sort === "mostPlayed" && view === "artists") crumbs.push("Top", "Artists");
+          else if (sort === "mostPlayed") crumbs.push("Most Played");
+          else if (view && view !== "overview") {
+            crumbs.push(view.charAt(0).toUpperCase() + view.slice(1));
+            if (view === "artists" && filter.type === "all" && filter.value === null) crumbs.push("All");
+            else if (filter.type !== "all" && filter.label) crumbs.push(filter.label);
+          }
+        }
+      } else if (page === "favorites") {
+        const tab = state.favoritesTab || "songs";
+        crumbs.push("Library", "Favorites", tab.charAt(0).toUpperCase() + tab.slice(1));
+      } else if (page === "playlists") {
+        crumbs.push("Library", "Playlists");
+        if (state.selectedPlaylistName) crumbs.push(state.selectedPlaylistName);
+      } else if (page === "createPlaylist") {
+        crumbs.push("Library", "Playlists", "New");
+      } else if (page === "editPlaylist") {
+        crumbs.push("Library", "Playlists");
+        if (state.selectedPlaylistName) crumbs.push(state.selectedPlaylistName);
+        crumbs.push("Edit");
+      } else if (page === "artist") {
+        crumbs.push("Artists");
+        if (state.artistPageName) crumbs.push(state.artistPageName);
+        if (state.selectedAlbumName) crumbs.push(state.selectedAlbumName);
+      }
+
+      return crumbs;
+    },
+  };
+
+  // Compatibility: flat method names still delegate to their original implementations.
+  go(...args) { return this.navigation.go(...args); }
+  async switchAlbum(...args) { return this.navigation.switchAlbum(...args); }
+  _pageTransition(...args) { return this.navigation._pageTransition(...args); }
+  async _commit(...args) { return this.navigation._commit(...args); }
+  setUrl(...args) { return this.navigation.setUrl(...args); }
+  goTo(...args) { return this.navigation.goTo(...args); }
+  pathFor(...args) { return this.routes.pathFor(...args); }
+  _libraryPath(...args) { return this.routes._libraryPath(...args); }
+  _swapArtistSections(...args) { return this.routes._swapArtistSections(...args); }
+  _parsePlaylist(...args) { return this.routes._parsePlaylist(...args); }
+  async _parseArtist(...args) { return this.routes._parseArtist(...args); }
+  _parseLibrary(...args) { return this.routes._parseLibrary(...args); }
+  _parseDiscover(...args) { return this.routes._parseDiscover(...args); }
+  async syncFromUrl(...args) { return this.sync.syncFromUrl(...args); }
+  onPopState(...args) { return this.sync.onPopState(...args); }
+  updateActiveNav(...args) { return this.sync.updateActiveNav(...args); }
+  updateTitle(...args) { return this.sync.updateTitle(...args); }
+  updateBreadcrumbs(...args) { return this.sync.updateBreadcrumbs(...args); }
+  toggleBreadcrumb(...args) { return this.sync.toggleBreadcrumb(...args); }
+  _normalize(...args) { return this.utils._normalize(...args); }
+  _push(...args) { return this.utils._push(...args); }
+  _renderCrumbs(...args) { return this.utils._renderCrumbs(...args); }
+  getBreadcrumbs(...args) { return this.utils.getBreadcrumbs(...args); }
 }
 
 window.Spinner = Spinner;

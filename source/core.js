@@ -341,205 +341,230 @@ class ColorExtractor {
     };
   }
 
-  async extract(imageUrl) {
-    if (!imageUrl) return { ...this.defaultColors };
-    if (this.cache.has(imageUrl)) return this.cache.get(imageUrl);
+  // COLORS: organized original implementations.
+  colors = {
+    extract: async (imageUrl) => {
+      if (!imageUrl) return { ...this.defaultColors };
+      if (this.cache.has(imageUrl)) return this.cache.get(imageUrl);
 
-    try {
-      const img = await this.loadImage(imageUrl);
-      const pixels = this.getPixels(img);
-      const colors = this.dominantColors(pixels);
-      this.cache.set(imageUrl, colors);
-      return colors;
-    } catch (err) {
-      console.warn("[ColorExtractor] Extraction failed, using defaults.", err);
-      return { ...this.defaultColors };
-    }
-  }
-
-  applyPlayer(colors) {
-    const root = document.documentElement;
-    root.style.setProperty("--borderPrimary", colors.primary);
-    root.style.setProperty("--textOthers", colors.secondary);
-    root.style.setProperty("--playerAccent", colors.accent);
-    root.style.setProperty(
-      "--player-gradient",
-      `linear-gradient(135deg, rgb(var(--player-primary)), rgb(var(--player-secondary)))`
-    );
-    root.style.setProperty("--player-glow", this.toRgba(colors.accent, 0.25));
-    root.style.setProperty("--player-glow-strong", this.toRgba(colors.accent, 0.5));
-    root.style.setProperty("--player-tint", this.mixBlack(colors.primary, 0.65));
-
-    window.dispatchEvent(new CustomEvent("themechange", { detail: { ...colors } }));
-  }
-
-  loadImage(url) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = "Anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Image load error"));
-      img.src = url;
-    });
-  }
-
-  getPixels(img) {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const maxSize = 100;
-
-    let { width, height } = img;
-    if (width > height) {
-      height = (height / width) * maxSize;
-      width = maxSize;
-    } else {
-      width = (width / height) * maxSize;
-      height = maxSize;
-    }
-
-    canvas.width = Math.max(1, Math.floor(width));
-    canvas.height = Math.max(1, Math.floor(height));
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  }
-
-  dominantColors(pixelData) {
-    const colorMap = new Map();
-
-    for (let i = 0; i < pixelData.length; i += this.settings.sampleRate * 4) {
-      const r = pixelData[i];
-      const g = pixelData[i + 1];
-      const b = pixelData[i + 2];
-      const a = pixelData[i + 3];
-
-      if (a < 128) continue;
-
-      const brightness = (r + g + b) / 3;
-      if (brightness < this.settings.skipThreshold || brightness > this.settings.whiteThreshold) continue;
-
-      const colorKey = `${Math.floor(r / this.settings.colorQuantize)},${Math.floor(g / this.settings.colorQuantize)},${Math.floor(b / this.settings.colorQuantize)}`;
-      colorMap.set(colorKey, (colorMap.get(colorKey) || 0) + 1);
-    }
-
-    const sorted = [...colorMap.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, this.settings.dominantColorCount);
-
-    const palette = sorted.map(([colorKey]) => {
-      const [r, g, b] = colorKey
-        .split(",")
-        .map((part) => parseInt(part) * this.settings.colorQuantize);
-      return { r, g, b };
-    });
-
-    return this.buildScheme(palette);
-  }
-
-  buildScheme(palette) {
-    if (!palette.length) return { ...this.defaultColors };
-
-    const hslPalette = palette.map((color) => this.rgbToHsl(color));
-
-    const primaryHSL = {
-      h: hslPalette[0].h,
-      s: Math.min(hslPalette[0].s, 40),
-      l: Math.max(hslPalette[0].l, 80),
-    };
-    const secondaryHSL = {
-      h: hslPalette[0].h,
-      s: Math.min(hslPalette[0].s, 30),
-      l: Math.min(hslPalette[0].l, 70),
-    };
-
-    const vibrant = hslPalette.reduce((a, b) => (a.s > b.s ? a : b));
-    const accentHSL = {
-      h: vibrant.h,
-      s: Math.min(vibrant.s + 20, 100),
-      l: Math.round((45 + 55) / 2),
-    };
-
-    return {
-      primary: this.hslToRgbString(primaryHSL),
-      secondary: this.hslToRgbString(secondaryHSL),
-      accent: this.hslToRgbString(accentHSL),
-    };
-  }
-
-  hslToRgbString({ h, s, l }) {
-    const rgb = this.hslToRgb(h, s, l);
-    return `${rgb.r} ${rgb.g} ${rgb.b}`;
-  }
-
-  hslToRgb(h, s, l) {
-    h = ((h % 360) + 360) % 360;
-    s /= 100;
-    l /= 100;
-
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-    const m = l - c / 2;
-
-    let r, g, b;
-    if (h < 60) [r, g, b] = [c, x, 0];
-    else if (h < 120) [r, g, b] = [x, c, 0];
-    else if (h < 180) [r, g, b] = [0, c, x];
-    else if (h < 240) [r, g, b] = [0, x, c];
-    else if (h < 300) [r, g, b] = [x, 0, c];
-    else [r, g, b] = [c, 0, x];
-
-    return {
-      r: Math.round((r + m) * 255),
-      g: Math.round((g + m) * 255),
-      b: Math.round((b + m) * 255),
-    };
-  }
-
-  rgbToHsl({ r, g, b }) {
-    r /= 255;
-    g /= 255;
-    b /= 255;
-
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    let h, s;
-    const l = (max + min) / 2;
-
-    if (max !== min) {
-      const d = max - min;
-      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-      switch (max) {
-        case r:
-          h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-          break;
-        case g:
-          h = ((b - r) / d + 2) / 6;
-          break;
-        case b:
-          h = ((r - g) / d + 4) / 6;
-          break;
+      try {
+        const img = await this.loadImage(imageUrl);
+        const pixels = this.getPixels(img);
+        const colors = this.dominantColors(pixels);
+        this.cache.set(imageUrl, colors);
+        return colors;
+      } catch (err) {
+        console.warn("[ColorExtractor] Extraction failed, using defaults.", err);
+        return { ...this.defaultColors };
       }
-    } else {
-      h = s = 0;
-    }
+    },
 
-    return {
-      h: Math.round(h * 360),
-      s: Math.round(s * 100),
-      l: Math.round(l * 100),
-    };
-  }
+    dominantColors: (pixelData) => {
+      const colorMap = new Map();
 
-  mixBlack(rgbString, ratio) {
-    const [r, g, b] = rgbString.split(" ").map(Number);
-    if (isNaN(r)) return rgbString;
-    return `${Math.round(r * (1 - ratio))} ${Math.round(g * (1 - ratio))} ${Math.round(b * (1 - ratio))}`;
-  }
+      for (let i = 0; i < pixelData.length; i += this.settings.sampleRate * 4) {
+        const r = pixelData[i];
+        const g = pixelData[i + 1];
+        const b = pixelData[i + 2];
+        const a = pixelData[i + 3];
 
-  toRgba(rgbString, alpha) {
-    const [r, g, b] = rgbString.split(" ").map(Number);
-    if (isNaN(r)) return `rgba(0,0,0,${alpha})`;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
+        if (a < 128) continue;
+
+        const brightness = (r + g + b) / 3;
+        if (brightness < this.settings.skipThreshold || brightness > this.settings.whiteThreshold) continue;
+
+        const colorKey = `${Math.floor(r / this.settings.colorQuantize)},${Math.floor(g / this.settings.colorQuantize)},${Math.floor(b / this.settings.colorQuantize)}`;
+        colorMap.set(colorKey, (colorMap.get(colorKey) || 0) + 1);
+      }
+
+      const sorted = [...colorMap.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, this.settings.dominantColorCount);
+
+      const palette = sorted.map(([colorKey]) => {
+        const [r, g, b] = colorKey
+          .split(",")
+          .map((part) => parseInt(part) * this.settings.colorQuantize);
+        return { r, g, b };
+      });
+
+      return this.buildScheme(palette);
+    },
+
+    buildScheme: (palette) => {
+      if (!palette.length) return { ...this.defaultColors };
+
+      const hslPalette = palette.map((color) => this.rgbToHsl(color));
+
+      const primaryHSL = {
+        h: hslPalette[0].h,
+        s: Math.min(hslPalette[0].s, 40),
+        l: Math.max(hslPalette[0].l, 80),
+      };
+      const secondaryHSL = {
+        h: hslPalette[0].h,
+        s: Math.min(hslPalette[0].s, 30),
+        l: Math.min(hslPalette[0].l, 70),
+      };
+
+      const vibrant = hslPalette.reduce((a, b) => (a.s > b.s ? a : b));
+      const accentHSL = {
+        h: vibrant.h,
+        s: Math.min(vibrant.s + 20, 100),
+        l: Math.round((45 + 55) / 2),
+      };
+
+      return {
+        primary: this.hslToRgbString(primaryHSL),
+        secondary: this.hslToRgbString(secondaryHSL),
+        accent: this.hslToRgbString(accentHSL),
+      };
+    },
+  };
+
+  // IMAGES: organized original implementations.
+  images = {
+    loadImage: (url) => {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "Anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Image load error"));
+        img.src = url;
+      });
+    },
+
+    getPixels: (img) => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const maxSize = 100;
+
+      let { width, height } = img;
+      if (width > height) {
+        height = (height / width) * maxSize;
+        width = maxSize;
+      } else {
+        width = (width / height) * maxSize;
+        height = maxSize;
+      }
+
+      canvas.width = Math.max(1, Math.floor(width));
+      canvas.height = Math.max(1, Math.floor(height));
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    },
+  };
+
+  // SYNC: organized original implementations.
+  sync = {
+    applyPlayer: (colors) => {
+      const root = document.documentElement;
+      root.style.setProperty("--borderPrimary", colors.primary);
+      root.style.setProperty("--textOthers", colors.secondary);
+      root.style.setProperty("--playerAccent", colors.accent);
+      root.style.setProperty(
+        "--player-gradient",
+        `linear-gradient(135deg, rgb(var(--player-primary)), rgb(var(--player-secondary)))`
+      );
+      root.style.setProperty("--player-glow", this.toRgba(colors.accent, 0.25));
+      root.style.setProperty("--player-glow-strong", this.toRgba(colors.accent, 0.5));
+      root.style.setProperty("--player-tint", this.mixBlack(colors.primary, 0.65));
+
+      window.dispatchEvent(new CustomEvent("themechange", { detail: { ...colors } }));
+    },
+  };
+
+  // UTILS: organized original implementations.
+  utils = {
+    hslToRgbString: ({ h, s, l }) => {
+      const rgb = this.hslToRgb(h, s, l);
+      return `${rgb.r} ${rgb.g} ${rgb.b}`;
+    },
+
+    hslToRgb: (h, s, l) => {
+      h = ((h % 360) + 360) % 360;
+      s /= 100;
+      l /= 100;
+
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+
+      let r, g, b;
+      if (h < 60) [r, g, b] = [c, x, 0];
+      else if (h < 120) [r, g, b] = [x, c, 0];
+      else if (h < 180) [r, g, b] = [0, c, x];
+      else if (h < 240) [r, g, b] = [0, x, c];
+      else if (h < 300) [r, g, b] = [x, 0, c];
+      else [r, g, b] = [c, 0, x];
+
+      return {
+        r: Math.round((r + m) * 255),
+        g: Math.round((g + m) * 255),
+        b: Math.round((b + m) * 255),
+      };
+    },
+
+    rgbToHsl: ({ r, g, b }) => {
+      r /= 255;
+      g /= 255;
+      b /= 255;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h, s;
+      const l = (max + min) / 2;
+
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r:
+            h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+            break;
+          case g:
+            h = ((b - r) / d + 2) / 6;
+            break;
+          case b:
+            h = ((r - g) / d + 4) / 6;
+            break;
+        }
+      } else {
+        h = s = 0;
+      }
+
+      return {
+        h: Math.round(h * 360),
+        s: Math.round(s * 100),
+        l: Math.round(l * 100),
+      };
+    },
+
+    mixBlack: (rgbString, ratio) => {
+      const [r, g, b] = rgbString.split(" ").map(Number);
+      if (isNaN(r)) return rgbString;
+      return `${Math.round(r * (1 - ratio))} ${Math.round(g * (1 - ratio))} ${Math.round(b * (1 - ratio))}`;
+    },
+
+    toRgba: (rgbString, alpha) => {
+      const [r, g, b] = rgbString.split(" ").map(Number);
+      if (isNaN(r)) return `rgba(0,0,0,${alpha})`;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    },
+  };
+
+  // Existing method names continue to work.
+  async extract(...args) { return this.colors.extract(...args); }
+  dominantColors(...args) { return this.colors.dominantColors(...args); }
+  buildScheme(...args) { return this.colors.buildScheme(...args); }
+  loadImage(...args) { return this.images.loadImage(...args); }
+  getPixels(...args) { return this.images.getPixels(...args); }
+  applyPlayer(...args) { return this.sync.applyPlayer(...args); }
+  hslToRgbString(...args) { return this.utils.hslToRgbString(...args); }
+  hslToRgb(...args) { return this.utils.hslToRgb(...args); }
+  rgbToHsl(...args) { return this.utils.rgbToHsl(...args); }
+  mixBlack(...args) { return this.utils.mixBlack(...args); }
+  toRgba(...args) { return this.utils.toRgba(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -615,191 +640,209 @@ class PersistenceManager {
     this.bind();
   }
 
-  restore() {
-    if (this.hasRestored) return;
-    this.hasRestored = true;
+  // LIFECYCLE: organized original implementations.
+  lifecycle = {
+    restore: () => {
+      if (this.hasRestored) return;
+      this.hasRestored = true;
 
-    try {
-      const vol = localStorage.getItem(PersistenceManager.STORAGE_KEYS.VOLUME);
-      if (vol !== null) {
-        this.state.volume = parseFloat(vol);
-        this.audioPlayer.setVolume(this.state.volume);
-      }
-
-      const muted = localStorage.getItem(PersistenceManager.STORAGE_KEYS.MUTED);
-      if (muted !== null) {
-        this.state.isMuted = muted === "true";
-        if (this.state.isMuted) this.audioPlayer.audio.volume = 0;
-        else this.audioPlayer.audio.volume = this.state.volume;
-      }
-
-      const rate = localStorage.getItem(PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE);
-      if (rate !== null) {
-        this.state.playbackRate = parseFloat(rate);
-        this.audioPlayer.audio.playbackRate = this.state.playbackRate;
-      }
-
-      const repeat = localStorage.getItem(PersistenceManager.STORAGE_KEYS.REPEAT_MODE);
-      if (repeat !== null) this.state.repeatMode = repeat;
-
-      const shuffled = localStorage.getItem(PersistenceManager.STORAGE_KEYS.SHUFFLED);
-      if (shuffled !== null) this.state.isShuffled = shuffled === "true";
-
-      const savedQueue = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE);
-      const savedIdx = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE_INDEX);
-      const lastSong = localStorage.getItem(PersistenceManager.STORAGE_KEYS.LAST_SONG);
-
-      if (savedQueue && savedIdx !== null && lastSong) {
-        const queue = JSON.parse(savedQueue);
-        const song = JSON.parse(lastSong);
-        const idx = parseInt(savedIdx, 10);
-
-        if (queue.length && idx >= 0 && idx < queue.length && song.id == queue[idx]?.id) {
-          this.state.queue = queue;
-          this.state.queueIndex = idx;
-          this.state.currentSong = song;
-
-          const savedTime = parseFloat(
-            localStorage.getItem(PersistenceManager.STORAGE_KEYS.CURRENT_TIME) || "0"
-          );
-          const wasPlaying =
-            localStorage.getItem(PersistenceManager.STORAGE_KEYS.IS_PLAYING) === "true";
-
-          this.audioPlayer.restorePlaybackState(song, queue, savedTime, wasPlaying);
-        }
-      }
-
-      const recent = localStorage.getItem(PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED);
-      if (recent) {
-        try {
-          this.state.recentlyPlayed = JSON.parse(recent);
-        } catch (e) {}
-      }
-
-      if (window.uiManager) {
-        if (this.state.isDrawerOpen) window.uiManager.updateFullPlayer();
-        window.uiManager.updateMiniPlayer();
-      }
-    } catch (e) {
-      console.warn("[Persistence] Restore error:", e);
-    }
-  }
-
-  bind() {
-    const audio = this.audioPlayer.audio;
-
-    audio.addEventListener("play", () => this.save());
-    audio.addEventListener("pause", () => this.save());
-
-    audio.addEventListener("timeupdate", () => {
-      const now = Date.now();
-      if (now - this.lastSavedTime > 2000) {
-        this.lastSavedTime = now;
-        this.saveTime();
-      }
-    });
-
-    window.addEventListener("beforeunload", () => this.save(true));
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") this.save(true);
-    });
-
-    this.wrap("playSong", () => this.save());
-    this.wrap("skipForward", () => this.save());
-    this.wrap("skipBack", () => this.save());
-    this.wrap("setVolume", () => this.saveVolume());
-    this.wrap("toggleMute", () => this.saveVolume());
-    this.wrap("cycleRepeat", () => this.saveMode());
-    this.wrap("toggleShuffle", () => this.saveMode());
-  }
-
-  wrap(methodName, afterHook) {
-    const original = this.audioPlayer[methodName];
-    if (typeof original !== "function") return;
-    this.audioPlayer[methodName] = function (...args) {
-      const result = original.apply(this, args);
-      afterHook();
-      return result;
-    };
-  }
-
-  save(immediate = false) {
-    if (!this.state.currentSong) return;
-
-    const doSave = () => {
       try {
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.LAST_SONG,
-          JSON.stringify(this.state.currentSong)
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.QUEUE,
-          JSON.stringify(this.state.queue)
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.QUEUE_INDEX,
-          this.state.queueIndex.toString()
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.IS_PLAYING,
-          this.state.isPlaying.toString()
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED,
-          JSON.stringify(this.state.recentlyPlayed)
-        );
+        const vol = localStorage.getItem(PersistenceManager.STORAGE_KEYS.VOLUME);
+        if (vol !== null) {
+          this.state.volume = parseFloat(vol);
+          this.audioPlayer.setVolume(this.state.volume);
+        }
 
-        this.saveTime();
-        this.saveVolume();
-        this.saveMode();
+        const muted = localStorage.getItem(PersistenceManager.STORAGE_KEYS.MUTED);
+        if (muted !== null) {
+          this.state.isMuted = muted === "true";
+          if (this.state.isMuted) this.audioPlayer.audio.volume = 0;
+          else this.audioPlayer.audio.volume = this.state.volume;
+        }
+
+        const rate = localStorage.getItem(PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE);
+        if (rate !== null) {
+          this.state.playbackRate = parseFloat(rate);
+          this.audioPlayer.audio.playbackRate = this.state.playbackRate;
+        }
+
+        const repeat = localStorage.getItem(PersistenceManager.STORAGE_KEYS.REPEAT_MODE);
+        if (repeat !== null) this.state.repeatMode = repeat;
+
+        const shuffled = localStorage.getItem(PersistenceManager.STORAGE_KEYS.SHUFFLED);
+        if (shuffled !== null) this.state.isShuffled = shuffled === "true";
+
+        const savedQueue = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE);
+        const savedIdx = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE_INDEX);
+        const lastSong = localStorage.getItem(PersistenceManager.STORAGE_KEYS.LAST_SONG);
+
+        if (savedQueue && savedIdx !== null && lastSong) {
+          const queue = JSON.parse(savedQueue);
+          const song = JSON.parse(lastSong);
+          const idx = parseInt(savedIdx, 10);
+
+          if (queue.length && idx >= 0 && idx < queue.length && song.id == queue[idx]?.id) {
+            this.state.queue = queue;
+            this.state.queueIndex = idx;
+            this.state.currentSong = song;
+
+            const savedTime = parseFloat(
+              localStorage.getItem(PersistenceManager.STORAGE_KEYS.CURRENT_TIME) || "0"
+            );
+            const wasPlaying =
+              localStorage.getItem(PersistenceManager.STORAGE_KEYS.IS_PLAYING) === "true";
+
+            this.audioPlayer.restorePlaybackState(song, queue, savedTime, wasPlaying);
+          }
+        }
+
+        const recent = localStorage.getItem(PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED);
+        if (recent) {
+          try {
+            this.state.recentlyPlayed = JSON.parse(recent);
+          } catch (e) {}
+        }
+
+        if (window.uiManager) {
+          if (this.state.isDrawerOpen) window.uiManager.updateFullPlayer();
+          window.uiManager.updateMiniPlayer();
+        }
       } catch (e) {
-        console.warn("[Persistence] Save failed:", e);
+        console.warn("[Persistence] Restore error:", e);
       }
-    };
+    },
 
-    if (immediate) {
-      doSave();
-    } else {
-      clearTimeout(this.saveThrottle);
-      this.saveThrottle = setTimeout(doSave, 200);
-    }
-  }
+    bind: () => {
+      const audio = this.audioPlayer.audio;
 
-  saveTime() {
-    if (this.audioPlayer.audio) {
+      audio.addEventListener("play", () => this.save());
+      audio.addEventListener("pause", () => this.save());
+
+      audio.addEventListener("timeupdate", () => {
+        const now = Date.now();
+        if (now - this.lastSavedTime > 2000) {
+          this.lastSavedTime = now;
+          this.saveTime();
+        }
+      });
+
+      window.addEventListener("beforeunload", () => this.save(true));
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") this.save(true);
+      });
+
+      this.wrap("playSong", () => this.save());
+      this.wrap("skipForward", () => this.save());
+      this.wrap("skipBack", () => this.save());
+      this.wrap("setVolume", () => this.saveVolume());
+      this.wrap("toggleMute", () => this.saveVolume());
+      this.wrap("cycleRepeat", () => this.saveMode());
+      this.wrap("toggleShuffle", () => this.saveMode());
+    },
+  };
+
+  // STORAGE: organized original implementations.
+  storage = {
+    save: (immediate = false) => {
+      if (!this.state.currentSong) return;
+
+      const doSave = () => {
+        try {
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.LAST_SONG,
+            JSON.stringify(this.state.currentSong)
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.QUEUE,
+            JSON.stringify(this.state.queue)
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.QUEUE_INDEX,
+            this.state.queueIndex.toString()
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.IS_PLAYING,
+            this.state.isPlaying.toString()
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED,
+            JSON.stringify(this.state.recentlyPlayed)
+          );
+
+          this.saveTime();
+          this.saveVolume();
+          this.saveMode();
+        } catch (e) {
+          console.warn("[Persistence] Save failed:", e);
+        }
+      };
+
+      if (immediate) {
+        doSave();
+      } else {
+        clearTimeout(this.saveThrottle);
+        this.saveThrottle = setTimeout(doSave, 200);
+      }
+    },
+
+    saveTime: () => {
+      if (this.audioPlayer.audio) {
+        localStorage.setItem(
+          PersistenceManager.STORAGE_KEYS.CURRENT_TIME,
+          this.audioPlayer.audio.currentTime.toString()
+        );
+      }
+    },
+
+    saveVolume: () => {
       localStorage.setItem(
-        PersistenceManager.STORAGE_KEYS.CURRENT_TIME,
-        this.audioPlayer.audio.currentTime.toString()
+        PersistenceManager.STORAGE_KEYS.VOLUME,
+        this.state.volume.toString()
       );
-    }
-  }
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.MUTED,
+        this.state.isMuted.toString()
+      );
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE,
+        this.state.playbackRate.toString()
+      );
+    },
 
-  saveVolume() {
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.VOLUME,
-      this.state.volume.toString()
-    );
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.MUTED,
-      this.state.isMuted.toString()
-    );
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE,
-      this.state.playbackRate.toString()
-    );
-  }
+    saveMode: () => {
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.REPEAT_MODE,
+        this.state.repeatMode
+      );
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.SHUFFLED,
+        this.state.isShuffled.toString()
+      );
+    },
+  };
 
-  saveMode() {
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.REPEAT_MODE,
-      this.state.repeatMode
-    );
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.SHUFFLED,
-      this.state.isShuffled.toString()
-    );
-  }
+  // UTILS: organized original implementations.
+  utils = {
+    wrap: (methodName, afterHook) => {
+      const original = this.audioPlayer[methodName];
+      if (typeof original !== "function") return;
+      this.audioPlayer[methodName] = function (...args) {
+        const result = original.apply(this, args);
+        afterHook();
+        return result;
+      };
+    },
+  };
+
+  // Existing method names continue to work.
+  restore(...args) { return this.lifecycle.restore(...args); }
+  bind(...args) { return this.lifecycle.bind(...args); }
+  save(...args) { return this.storage.save(...args); }
+  saveTime(...args) { return this.storage.saveTime(...args); }
+  saveVolume(...args) { return this.storage.saveVolume(...args); }
+  saveMode(...args) { return this.storage.saveMode(...args); }
+  wrap(...args) { return this.utils.wrap(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////

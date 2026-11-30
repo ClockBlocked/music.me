@@ -13,124 +13,148 @@
     // ----------------------------------------------
     // Byte-level primitives
     // ----------------------------------------------
-    u32(value) {
-      return new Uint8Array([
-        (value >>> 24) & 255,
-        (value >>> 16) & 255,
-        (value >>> 8) & 255,
-        value & 255,
-      ]);
-    }
-
-    synch(value) {
-      return new Uint8Array([
-        (value >>> 21) & 127,
-        (value >>> 14) & 127,
-        (value >>> 7) & 127,
-        value & 127,
-      ]);
-    }
-
-    latin(value) {
-      const text = String(value == null ? "" : value);
-      const out = new Uint8Array(text.length);
-      for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
-      return out;
-    }
-
-    utf16(value) {
-      const text = String(value == null ? "" : value);
-      const out = new Uint8Array(2 + text.length * 2);
-      out[0] = 0xff;
-      out[1] = 0xfe;
-      for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
-        out[2 + i * 2] = code & 255;
-        out[3 + i * 2] = (code >>> 8) & 255;
-      }
-      return out;
-    }
-
-    cat(chunks) {
-      let total = 0;
-      for (const chunk of chunks) total += chunk.length;
-
-      const out = new Uint8Array(total);
-      let offset = 0;
-      for (const chunk of chunks) {
-        out.set(chunk, offset);
-        offset += chunk.length;
-      }
-      return out;
-    }
-
-    writeFrame(id, data) {
-      this.frames.push(
-        this.cat([
-          this.latin(id),
-          this.u32(data.length),
-          new Uint8Array([0, 0]),
-          data,
-        ])
-      );
-    }
 
     // ----------------------------------------------
     // High-level tag writers
     // ----------------------------------------------
-    text(id, value) {
-      const v = value == null ? "" : String(value).trim();
-      if (!v) return this;
-      this.writeFrame(id, this.cat([new Uint8Array([0x01]), this.utf16(v)]));
-      return this;
-    }
 
-    comment(text, description = "", lang = "eng") {
-      const v = text == null ? "" : String(text);
-      if (!v.trim()) return this;
 
-      this.writeFrame(
-        "COMM",
-        this.cat([
-          new Uint8Array([0x01]),
-          this.latin(lang).slice(0, 3),
-          this.utf16(description),
-          new Uint8Array([0x00, 0x00]),
-          this.utf16(v),
-        ])
-      );
-      return this;
-    }
 
-    picture(bytes, mime = "image/jpeg", type = 0x03, description = "") {
-      if (!bytes || !bytes.length) return this;
+    // ENCODING — grouped original code.
+    encoding = {
+      u32: (value) => {
+        return new Uint8Array([
+          (value >>> 24) & 255,
+          (value >>> 16) & 255,
+          (value >>> 8) & 255,
+          value & 255,
+        ]);
+      },
 
-      const mimeBytes = this.cat([this.latin(mime), new Uint8Array([0])]);
-      const descBytes = this.cat([this.latin(description), new Uint8Array([0])]);
+      synch: (value) => {
+        return new Uint8Array([
+          (value >>> 21) & 127,
+          (value >>> 14) & 127,
+          (value >>> 7) & 127,
+          value & 127,
+        ]);
+      },
 
-      this.writeFrame(
-        "APIC",
-        this.cat([
-          new Uint8Array([0x00]),
-          mimeBytes,
-          new Uint8Array([type]),
-          descBytes,
-          bytes,
-        ])
-      );
-      return this;
-    }
+      latin: (value) => {
+        const text = String(value == null ? "" : value);
+        const out = new Uint8Array(text.length);
+        for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
+        return out;
+      },
 
-    build() {
-      const body = this.cat(this.frames);
-      const header = this.cat([
-        new Uint8Array([0x49, 0x44, 0x33]), // "ID3"
-        new Uint8Array([0x03, 0x00]), // v2.3.0
-        new Uint8Array([0x00]), // flags
-        this.synch(body.length),
-      ]);
-      return this.cat([header, body]);
-    }
+      utf16: (value) => {
+        const text = String(value == null ? "" : value);
+        const out = new Uint8Array(2 + text.length * 2);
+        out[0] = 0xff;
+        out[1] = 0xfe;
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          out[2 + i * 2] = code & 255;
+          out[3 + i * 2] = (code >>> 8) & 255;
+        }
+        return out;
+      },
+
+      cat: (chunks) => {
+        let total = 0;
+        for (const chunk of chunks) total += chunk.length;
+
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          out.set(chunk, offset);
+          offset += chunk.length;
+        }
+        return out;
+      },
+    };
+
+    // TAGGING — grouped original code.
+    tagging = {
+      writeFrame: (id, data) => {
+        this.frames.push(
+          this.cat([
+            this.latin(id),
+            this.u32(data.length),
+            new Uint8Array([0, 0]),
+            data,
+          ])
+        );
+      },
+
+      text: (id, value) => {
+        const v = value == null ? "" : String(value).trim();
+        if (!v) return this;
+        this.writeFrame(id, this.cat([new Uint8Array([0x01]), this.utf16(v)]));
+        return this;
+      },
+
+      comment: (text, description = "", lang = "eng") => {
+        const v = text == null ? "" : String(text);
+        if (!v.trim()) return this;
+
+        this.writeFrame(
+          "COMM",
+          this.cat([
+            new Uint8Array([0x01]),
+            this.latin(lang).slice(0, 3),
+            this.utf16(description),
+            new Uint8Array([0x00, 0x00]),
+            this.utf16(v),
+          ])
+        );
+        return this;
+      },
+
+      picture: (bytes, mime = "image/jpeg", type = 0x03, description = "") => {
+        if (!bytes || !bytes.length) return this;
+
+        const mimeBytes = this.cat([this.latin(mime), new Uint8Array([0])]);
+        const descBytes = this.cat([this.latin(description), new Uint8Array([0])]);
+
+        this.writeFrame(
+          "APIC",
+          this.cat([
+            new Uint8Array([0x00]),
+            mimeBytes,
+            new Uint8Array([type]),
+            descBytes,
+            bytes,
+          ])
+        );
+        return this;
+      },
+    };
+
+    // OUTPUT — grouped original code.
+    output = {
+      build: () => {
+        const body = this.cat(this.frames);
+        const header = this.cat([
+          new Uint8Array([0x49, 0x44, 0x33]), // "ID3"
+          new Uint8Array([0x03, 0x00]), // v2.3.0
+          new Uint8Array([0x00]), // flags
+          this.synch(body.length),
+        ]);
+        return this.cat([header, body]);
+      },
+    };
+
+    u32(...args) { return this.encoding.u32(...args); }
+    synch(...args) { return this.encoding.synch(...args); }
+    latin(...args) { return this.encoding.latin(...args); }
+    utf16(...args) { return this.encoding.utf16(...args); }
+    cat(...args) { return this.encoding.cat(...args); }
+    writeFrame(...args) { return this.tagging.writeFrame(...args); }
+    text(...args) { return this.tagging.text(...args); }
+    comment(...args) { return this.tagging.comment(...args); }
+    picture(...args) { return this.tagging.picture(...args); }
+    build(...args) { return this.output.build(...args); }
   }
 
   function stripExistingID3(arrayBuffer) {
@@ -204,112 +228,144 @@
     // ----------------------------------------------
     // Search
     // ----------------------------------------------
-    async search(query) {
-      const key = String(query || "").trim().toLowerCase();
-      if (!key) return null;
-      if (this.cache.has(key)) return this.cache.get(key);
 
-      const apiKey = YouTubeService.apiKey;
-      if (!apiKey) {
-        throw new Error("YouTube API key not configured. Open Settings → YouTube.");
-      }
-
-      const url =
-        "https://www.googleapis.com/youtube/v3/search" +
-        `?part=snippet&type=video&maxResults=1&videoEmbeddable=true&safeSearch=none&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
-
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`YouTube search failed (${res.status})`);
-
-      const data = await res.json();
-      const item = data.items && data.items[0];
-      if (!item || !item.id || !item.id.videoId) return null;
-
-      const thumbs = item.snippet.thumbnails || {};
-      const result = {
-        videoId: item.id.videoId,
-        title: item.snippet.title,
-        channel: item.snippet.channelTitle,
-        thumbnail: (thumbs.high || thumbs.medium || thumbs.default || {}).url || "",
-      };
-
-      this.cache.set(key, result);
-      return result;
-    }
-
-    findMusicVideo(song) {
-      if (!song) return null;
-      const parts = [song.title, song.artist, "official music video"].filter(Boolean);
-      return this.search(parts.join(" "));
-    }
 
     // ----------------------------------------------
     // IFrame API player
     // ----------------------------------------------
-    loadApi() {
-      if (window.YT && window.YT.Player) return Promise.resolve();
-      if (this.apiPromise) return this.apiPromise;
 
-      this.apiPromise = new Promise((resolve, reject) => {
-        const prior = window.onYouTubeIframeAPIReady;
 
-        window.onYouTubeIframeAPIReady = () => {
-          if (typeof prior === "function") {
-            try {
-              prior();
-            } catch {}
-          }
-          resolve();
+    // SEARCH: original behavior, organized together.
+    search = {
+      // search
+      search: async (query) => {
+        const key = String(query || "").trim().toLowerCase();
+        if (!key) return null;
+        if (this.cache.has(key)) return this.cache.get(key);
+
+        const apiKey = YouTubeService.apiKey;
+        if (!apiKey) {
+          throw new Error("YouTube API key not configured. Open Settings → YouTube.");
+        }
+
+        const url =
+          "https://www.googleapis.com/youtube/v3/search" +
+          `?part=snippet&type=video&maxResults=1&videoEmbeddable=true&safeSearch=none&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`YouTube search failed (${res.status})`);
+
+        const data = await res.json();
+        const item = data.items && data.items[0];
+        if (!item || !item.id || !item.id.videoId) return null;
+
+        const thumbs = item.snippet.thumbnails || {};
+        const result = {
+          videoId: item.id.videoId,
+          title: item.snippet.title,
+          channel: item.snippet.channelTitle,
+          thumbnail: (thumbs.high || thumbs.medium || thumbs.default || {}).url || "",
         };
 
-        const script = document.createElement("script");
-        script.src = "https://www.youtube.com/iframe_api";
-        script.async = true;
-        script.onerror = () => reject(new Error("Failed to load YouTube IFrame API"));
-        document.head.appendChild(script);
-      });
+        this.cache.set(key, result);
+        return result;
+      },
 
-      return this.apiPromise;
-    }
+      // findMusicVideo
+      findMusicVideo: (song) => {
+        if (!song) return null;
+        const parts = [song.title, song.artist, "official music video"].filter(Boolean);
+        return this.search(parts.join(" "));
+      },
+    };
 
-    async createPlayer(hostEl, videoId, opts = {}) {
-      await this.loadApi();
-      this.destroyPlayer();
+    // LIFECYCLE: original behavior, organized together.
+    lifecycle = {
+      // loadApi
+      loadApi: () => {
+        if (window.YT && window.YT.Player) return Promise.resolve();
+        if (this.apiPromise) return this.apiPromise;
 
-      return new Promise((resolve) => {
-        const player = new window.YT.Player(hostEl, {
-          videoId,
-          width: "100%",
-          height: "100%",
-          playerVars: {
-            autoplay: opts.autoplay ? 1 : 0,
-            playsinline: 1,
-            rel: 0,
-            modestbranding: 1,
-            iv_load_policy: 3,
-            fs: 1,
-          },
-          events: {
-            onReady: (e) => {
+        this.apiPromise = new Promise((resolve, reject) => {
+          const prior = window.onYouTubeIframeAPIReady;
+
+          window.onYouTubeIframeAPIReady = () => {
+            if (typeof prior === "function") {
               try {
-                if (opts.autoplay) e.target.playVideo();
+                prior();
               } catch {}
-              resolve(e.target);
-            },
-            onError: () => resolve(null),
-          },
-        });
-        this.player = player;
-      });
-    }
+            }
+            resolve();
+          };
 
-    destroyPlayer() {
-      if (this.player) {
-        try {
-          this.player.destroy();
-        } catch {}
-        this.player = null;
-      }
+          const script = document.createElement("script");
+          script.src = "https://www.youtube.com/iframe_api";
+          script.async = true;
+          script.onerror = () => reject(new Error("Failed to load YouTube IFrame API"));
+          document.head.appendChild(script);
+        });
+
+        return this.apiPromise;
+      },
+
+      // createPlayer
+      createPlayer: async (hostEl, videoId, opts = {}) => {
+        await this.loadApi();
+        this.destroyPlayer();
+
+        return new Promise((resolve) => {
+          const player = new window.YT.Player(hostEl, {
+            videoId,
+            width: "100%",
+            height: "100%",
+            playerVars: {
+              autoplay: opts.autoplay ? 1 : 0,
+              playsinline: 1,
+              rel: 0,
+              modestbranding: 1,
+              iv_load_policy: 3,
+              fs: 1,
+            },
+            events: {
+              onReady: (e) => {
+                try {
+                  if (opts.autoplay) e.target.playVideo();
+                } catch {}
+                resolve(e.target);
+              },
+              onError: () => resolve(null),
+            },
+          });
+          this.player = player;
+        });
+      },
+
+      // destroyPlayer
+      destroyPlayer: () => {
+        if (this.player) {
+          try {
+            this.player.destroy();
+          } catch {}
+          this.player = null;
+        }
+      },
+    };
+
+    // Preserve original method names for all callers.
+    async search(...args) {
+      return this.search.search(...args);
+    }
+    findMusicVideo(...args) {
+      return this.search.findMusicVideo(...args);
+    }
+    loadApi(...args) {
+      return this.lifecycle.loadApi(...args);
+    }
+    async createPlayer(...args) {
+      return this.lifecycle.createPlayer(...args);
+    }
+    destroyPlayer(...args) {
+      return this.lifecycle.destroyPlayer(...args);
     }
   }
 
@@ -697,135 +753,172 @@
     // ----------------------------------------------
     // Public API
     // ----------------------------------------------
-    toggle(song) {
-      if (this.isActive) return this.close();
-      return this.open(song || this.ui.state.currentSong);
-    }
 
-    async open(song) {
-      if (!song || this.busy) return;
 
-      const wrapper = document.getElementById("album-wrapper");
-      if (!wrapper) return;
 
-      this.busy = true;
-      wrapper.classList.add("video-mode", "is-loading");
-      wrapper.innerHTML = `<div class="video-loading"><div class="spnr-circle"></div><span>Finding music video...</span></div>`;
-
-      let result = null;
-      let err = null;
-
-      try {
-        result = await this.service.findMusicVideo(song);
-      } catch (e) {
-        err = e;
-      }
-
-      if (!result) {
-        wrapper.classList.remove("is-loading");
-
-        const msg = err ? Utils.esc(err.message) : "No matching video found.";
-        wrapper.innerHTML = `
-          <div class="video-error">
-            <p class="video-error-title">Video unavailable</p>
-            <p class="video-error-msg">${msg}</p>
-            <p class="video-error-hint">Add a YouTube Data API key in Settings → YouTube to enable video search.</p>
-            <div class="video-error-actions">
-              <button type="button" class="dsheet-btn ghost" data-video-retry>Try again</button>
-              <button type="button" class="dsheet-btn ghost" data-video-close>Back to artwork</button>
-            </div>
-          </div>`;
-
-        wrapper
-          .querySelector("[data-video-retry]")
-          ?.addEventListener("click", () => {
-            this.busy = false;
-            this.open(song);
-          });
-
-        wrapper
-          .querySelector("[data-video-close]")
-          ?.addEventListener("click", () => {
-            this.busy = false;
-            this.restoreArtwork();
-            this.updateDrawerUI();
-          });
-
-        this.busy = false;
-        return;
-      }
-
-      this.activeVideoId = result.videoId;
-      this.ui.state.isVideoOpen = true;
-      this.ui.state.videoInfo = {
-        videoId: result.videoId,
-        title: result.title,
-        channel: result.channel,
-      };
-      this.updateDrawerUI();
-
-      // Pause the audio track while the video plays.
-      if (this.ui.state.isPlaying) this.ui.audioPlayer.togglePlay();
-
-      wrapper.classList.remove("is-loading");
-      wrapper.innerHTML = `<div class="yt-player-host" id="yt-player-host"></div>`;
-
-      const host = wrapper.querySelector("#yt-player-host");
-      this.player = await this.service.createPlayer(host, result.videoId, { autoplay: true });
-      this.busy = false;
-    }
-
-    close({ resumeAudio = true } = {}) {
-      this.service.destroyPlayer();
-      this.player = null;
-      this.activeVideoId = null;
-      this.ui.state.isVideoOpen = false;
-      this.ui.state.videoInfo = null;
-      this.busy = false;
-
-      this.restoreArtwork();
-      this.updateDrawerUI();
-
-      if (resumeAudio && this.ui.state.currentSong && !this.ui.state.isPlaying) {
-        this.ui.audioPlayer.togglePlay();
-      }
-    }
-
-    onSongChange() {
-      if (this.isActive) this.close({ resumeAudio: false });
-      else this.updateDrawerUI();
-    }
 
     // ----------------------------------------------
     // Internal UI sync
     // ----------------------------------------------
-    restoreArtwork() {
-      const wrapper = document.getElementById("album-wrapper");
-      if (!wrapper) return;
 
-      const song = this.ui.state.currentSong;
-      wrapper.classList.remove("video-mode", "is-loading");
+    // CONTROLS: original behavior, organized together.
+    controls = {
+      // toggle
+      toggle: (song) => {
+        if (this.isActive) return this.close();
+        return this.open(song || this.ui.state.currentSong);
+      },
 
-      if (!song) {
-        wrapper.innerHTML = "";
-        return;
-      }
+      // open
+      open: async (song) => {
+        if (!song || this.busy) return;
 
-      wrapper.innerHTML = `<img src="${Utils.esc(song.coverUrl)}" alt="${Utils.esc(song.title)}" class="album-art">`;
+        const wrapper = document.getElementById("album-wrapper");
+        if (!wrapper) return;
+
+        this.busy = true;
+        wrapper.classList.add("video-mode", "is-loading");
+        wrapper.innerHTML = `<div class="video-loading"><div class="spnr-circle"></div><span>Finding music video...</span></div>`;
+
+        let result = null;
+        let err = null;
+
+        try {
+          result = await this.service.findMusicVideo(song);
+        } catch (e) {
+          err = e;
+        }
+
+        if (!result) {
+          wrapper.classList.remove("is-loading");
+
+          const msg = err ? Utils.esc(err.message) : "No matching video found.";
+          wrapper.innerHTML = `
+            <div class="video-error">
+              <p class="video-error-title">Video unavailable</p>
+              <p class="video-error-msg">${msg}</p>
+              <p class="video-error-hint">Add a YouTube Data API key in Settings → YouTube to enable video search.</p>
+              <div class="video-error-actions">
+                <button type="button" class="dsheet-btn ghost" data-video-retry>Try again</button>
+                <button type="button" class="dsheet-btn ghost" data-video-close>Back to artwork</button>
+              </div>
+            </div>`;
+
+          wrapper
+            .querySelector("[data-video-retry]")
+            ?.addEventListener("click", () => {
+              this.busy = false;
+              this.open(song);
+            });
+
+          wrapper
+            .querySelector("[data-video-close]")
+            ?.addEventListener("click", () => {
+              this.busy = false;
+              this.restoreArtwork();
+              this.updateDrawerUI();
+            });
+
+          this.busy = false;
+          return;
+        }
+
+        this.activeVideoId = result.videoId;
+        this.ui.state.isVideoOpen = true;
+        this.ui.state.videoInfo = {
+          videoId: result.videoId,
+          title: result.title,
+          channel: result.channel,
+        };
+        this.updateDrawerUI();
+
+        // Pause the audio track while the video plays.
+        if (this.ui.state.isPlaying) this.ui.audioPlayer.togglePlay();
+
+        wrapper.classList.remove("is-loading");
+        wrapper.innerHTML = `<div class="yt-player-host" id="yt-player-host"></div>`;
+
+        const host = wrapper.querySelector("#yt-player-host");
+        this.player = await this.service.createPlayer(host, result.videoId, { autoplay: true });
+        this.busy = false;
+      },
+
+      // close
+      close: ({ resumeAudio = true } = {}) => {
+        this.service.destroyPlayer();
+        this.player = null;
+        this.activeVideoId = null;
+        this.ui.state.isVideoOpen = false;
+        this.ui.state.videoInfo = null;
+        this.busy = false;
+
+        this.restoreArtwork();
+        this.updateDrawerUI();
+
+        if (resumeAudio && this.ui.state.currentSong && !this.ui.state.isPlaying) {
+          this.ui.audioPlayer.togglePlay();
+        }
+      },
+    };
+
+    // SYNC: original behavior, organized together.
+    sync = {
+      // onSongChange
+      onSongChange: () => {
+        if (this.isActive) this.close({ resumeAudio: false });
+        else this.updateDrawerUI();
+      },
+
+      // restoreArtwork
+      restoreArtwork: () => {
+        const wrapper = document.getElementById("album-wrapper");
+        if (!wrapper) return;
+
+        const song = this.ui.state.currentSong;
+        wrapper.classList.remove("video-mode", "is-loading");
+
+        if (!song) {
+          wrapper.innerHTML = "";
+          return;
+        }
+
+        wrapper.innerHTML = `<img src="${Utils.esc(song.coverUrl)}" alt="${Utils.esc(song.title)}" class="album-art">`;
+      },
+
+      // updateDrawerUI
+      updateDrawerUI: () => {
+        const btn = document.getElementById("video-btn");
+        if (btn) {
+          const active = this.isActive;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("title", active ? "Listen to Audio" : "Watch Video");
+          btn.setAttribute("aria-label", active ? "Listen to Audio" : "Watch Video");
+          btn.innerHTML = active ? Icons.player.play(18) : videoSvg;
+        }
+
+        const wrapper = document.getElementById("album-wrapper");
+        if (wrapper) wrapper.classList.toggle("video-mode", this.isActive);
+      },
+    };
+
+    // Preserve original method names for all callers.
+    toggle(...args) {
+      return this.controls.toggle(...args);
     }
-
-    updateDrawerUI() {
-      const btn = document.getElementById("video-btn");
-      if (btn) {
-        const active = this.isActive;
-        btn.classList.toggle("active", active);
-        btn.setAttribute("title", active ? "Listen to Audio" : "Watch Video");
-        btn.setAttribute("aria-label", active ? "Listen to Audio" : "Watch Video");
-        btn.innerHTML = active ? Icons.player.play(18) : videoSvg;
-      }
-
-      const wrapper = document.getElementById("album-wrapper");
-      if (wrapper) wrapper.classList.toggle("video-mode", this.isActive);
+    async open(...args) {
+      return this.controls.open(...args);
+    }
+    close(...args) {
+      return this.controls.close(...args);
+    }
+    onSongChange(...args) {
+      return this.sync.onSongChange(...args);
+    }
+    restoreArtwork(...args) {
+      return this.sync.restoreArtwork(...args);
+    }
+    updateDrawerUI(...args) {
+      return this.sync.updateDrawerUI(...args);
     }
   }
 
