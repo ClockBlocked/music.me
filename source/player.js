@@ -451,57 +451,23 @@ class AudioEngine {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  init(...args) {
-    return this.lifecycle.init(...args);
-  }
-  async restorePlaybackState(...args) {
-    return this.lifecycle.restorePlaybackState(...args);
-  }
-  playSong(...args) {
-    return this.controls.playSong(...args);
-  }
-  togglePlay(...args) {
-    return this.controls.togglePlay(...args);
-  }
-  skipForward(...args) {
-    return this.controls.skipForward(...args);
-  }
-  skipBack(...args) {
-    return this.controls.skipBack(...args);
-  }
-  setVolume(...args) {
-    return this.controls.setVolume(...args);
-  }
-  toggleMute(...args) {
-    return this.controls.toggleMute(...args);
-  }
-  toggleShuffle(...args) {
-    return this.controls.toggleShuffle(...args);
-  }
-  cycleRepeat(...args) {
-    return this.controls.cycleRepeat(...args);
-  }
-  on(...args) {
-    return this.events.on(...args);
-  }
-  off(...args) {
-    return this.events.off(...args);
-  }
-  emit(...args) {
-    return this.events.emit(...args);
-  }
-  handleEnded(...args) {
-    return this.events.handleEnded(...args);
-  }
-  setMediaSessionManager(...args) {
-    return this.sync.setMediaSessionManager(...args);
-  }
-  trackRecently(...args) {
-    return this.history.trackRecently(...args);
-  }
-  trackPlayCount(...args) {
-    return this.history.trackPlayCount(...args);
-  }
+  init(...args) { return this.lifecycle.init(...args); }
+  async restorePlaybackState(...args) { return this.lifecycle.restorePlaybackState(...args); }
+  playSong(...args) { return this.controls.playSong(...args); }
+  togglePlay(...args) { return this.controls.togglePlay(...args); }
+  skipForward(...args) { return this.controls.skipForward(...args); }
+  skipBack(...args) { return this.controls.skipBack(...args); }
+  setVolume(...args) { return this.controls.setVolume(...args); }
+  toggleMute(...args) { return this.controls.toggleMute(...args); }
+  toggleShuffle(...args) { return this.controls.toggleShuffle(...args); }
+  cycleRepeat(...args) { return this.controls.cycleRepeat(...args); }
+  on(...args) { return this.events.on(...args); }
+  off(...args) { return this.events.off(...args); }
+  emit(...args) { return this.events.emit(...args); }
+  handleEnded(...args) { return this.events.handleEnded(...args); }
+  setMediaSessionManager(...args) { return this.sync.setMediaSessionManager(...args); }
+  trackRecently(...args) { return this.history.trackRecently(...args); }
+  trackPlayCount(...args) { return this.history.trackPlayCount(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -809,54 +775,22 @@ class MediaSessionManager {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  updatePlaybackState(...args) {
-    return this.sync.updatePlaybackState(...args);
-  }
-  updatePositionState(...args) {
-    return this.sync.updatePositionState(...args);
-  }
-  seekTo(...args) {
-    return this.sync.seekTo(...args);
-  }
-  imageCompiler(...args) {
-    return this.metadata.imageCompiler(...args);
-  }
-  buildMetadata(...args) {
-    return this.metadata.buildMetadata(...args);
-  }
-  reapplyMetadata(...args) {
-    return this.metadata.reapplyMetadata(...args);
-  }
-  updateMetadata(...args) {
-    return this.metadata.updateMetadata(...args);
-  }
-  clearMetadata(...args) {
-    return this.metadata.clearMetadata(...args);
-  }
-  isSupported(...args) {
-    return this.utils.isSupported(...args);
-  }
-  isValidPosition(...args) {
-    return this.utils.isValidPosition(...args);
-  }
-  detectMimeType(...args) {
-    return this.utils.detectMimeType(...args);
-  }
-  resolveSong(...args) {
-    return this.utils.resolveSong(...args);
-  }
-  setupActions(...args) {
-    return this.events.setupActions(...args);
-  }
-  attachAudio(...args) {
-    return this.events.attachAudio(...args);
-  }
-  detachAudio(...args) {
-    return this.events.detachAudio(...args);
-  }
-  destroy(...args) {
-    return this.lifecycle.destroy(...args);
-  }
+  updatePlaybackState(...args) { return this.sync.updatePlaybackState(...args); }
+  updatePositionState(...args) { return this.sync.updatePositionState(...args); }
+  seekTo(...args) { return this.sync.seekTo(...args); }
+  imageCompiler(...args) { return this.metadata.imageCompiler(...args); }
+  buildMetadata(...args) { return this.metadata.buildMetadata(...args); }
+  reapplyMetadata(...args) { return this.metadata.reapplyMetadata(...args); }
+  updateMetadata(...args) { return this.metadata.updateMetadata(...args); }
+  clearMetadata(...args) { return this.metadata.clearMetadata(...args); }
+  isSupported(...args) { return this.utils.isSupported(...args); }
+  isValidPosition(...args) { return this.utils.isValidPosition(...args); }
+  detectMimeType(...args) { return this.utils.detectMimeType(...args); }
+  resolveSong(...args) { return this.utils.resolveSong(...args); }
+  setupActions(...args) { return this.events.setupActions(...args); }
+  attachAudio(...args) { return this.events.attachAudio(...args); }
+  detachAudio(...args) { return this.events.detachAudio(...args); }
+  destroy(...args) { return this.lifecycle.destroy(...args); }
 }
 
 class PlayerManager {
@@ -2032,114 +1966,42 @@ class PlayerManager {
   };
 
   // Legacy APIs remain callable until existing consumers are migrated.
-  bindAudioEvents(...args) {
-    return this.events.bindAudioEvents(...args);
-  }
-  attachFullPlayerEvents(...args) {
-    return this.events.attachFullPlayerEvents(...args);
-  }
-  attachVideoControls(...args) {
-    return this.events.attachVideoControls(...args);
-  }
-  openDrawer(...args) {
-    return this.controls.openDrawer(...args);
-  }
-  closeDrawer(...args) {
-    return this.controls.closeDrawer(...args);
-  }
-  toggleQueue(...args) {
-    return this.controls.toggleQueue(...args);
-  }
-  openQueue(...args) {
-    return this.controls.openQueue(...args);
-  }
-  closeQueue(...args) {
-    return this.controls.closeQueue(...args);
-  }
-  toggleLyrics(...args) {
-    return this.controls.toggleLyrics(...args);
-  }
-  toggleShare(...args) {
-    return this.controls.toggleShare(...args);
-  }
-  cycleSpeed(...args) {
-    return this.controls.cycleSpeed(...args);
-  }
-  toggleSleepTimer(...args) {
-    return this.controls.toggleSleepTimer(...args);
-  }
-  openSleepMenu(...args) {
-    return this.controls.openSleepMenu(...args);
-  }
-  setSleepTimer(...args) {
-    return this.controls.setSleepTimer(...args);
-  }
-  setSleepTrackEnd(...args) {
-    return this.controls.setSleepTrackEnd(...args);
-  }
-  clearSleepTimer(...args) {
-    return this.controls.clearSleepTimer(...args);
-  }
-  fireSleepTimer(...args) {
-    return this.controls.fireSleepTimer(...args);
-  }
-  startSleepBadge(...args) {
-    return this.controls.startSleepBadge(...args);
-  }
-  updateSleepBadge(...args) {
-    return this.controls.updateSleepBadge(...args);
-  }
-  renderMiniPlayer(...args) {
-    return this.render.renderMiniPlayer(...args);
-  }
-  renderFullPlayer(...args) {
-    return this.render.renderFullPlayer(...args);
-  }
-  softUpdateDrawer(...args) {
-    return this.render.softUpdateDrawer(...args);
-  }
-  renderVideoInfo(...args) {
-    return this.render.renderVideoInfo(...args);
-  }
-  renderQueueList(...args) {
-    return this.render.renderQueueList(...args);
-  }
-  startProgressLoop(...args) {
-    return this.sync.startProgressLoop(...args);
-  }
-  stopProgressLoop(...args) {
-    return this.sync.stopProgressLoop(...args);
-  }
-  setPlayingUI(...args) {
-    return this.sync.setPlayingUI(...args);
-  }
-  updateProgressOnly(...args) {
-    return this.sync.updateProgressOnly(...args);
-  }
-  showCoverBuffer(...args) {
-    return this.sync.showCoverBuffer(...args);
-  }
-  hideCoverBuffer(...args) {
-    return this.sync.hideCoverBuffer(...args);
-  }
-  applyPlaybackErrorState(...args) {
-    return this.sync.applyPlaybackErrorState(...args);
-  }
-  moveQueueItem(...args) {
-    return this.queue.moveQueueItem(...args);
-  }
-  removeQueueItem(...args) {
-    return this.queue.removeQueueItem(...args);
-  }
-  clearQueue(...args) {
-    return this.queue.clearQueue(...args);
-  }
-  saveQueueAsPlaylist(...args) {
-    return this.queue.saveQueueAsPlaylist(...args);
-  }
-  setupVisualizer(...args) {
-    return this.utils.setupVisualizer(...args);
-  }
+  bindAudioEvents(...args) { return this.events.bindAudioEvents(...args); }
+  attachFullPlayerEvents(...args) { return this.events.attachFullPlayerEvents(...args); }
+  attachVideoControls(...args) { return this.events.attachVideoControls(...args); }
+  openDrawer(...args) { return this.controls.openDrawer(...args); }
+  closeDrawer(...args) { return this.controls.closeDrawer(...args); }
+  toggleQueue(...args) { return this.controls.toggleQueue(...args); }
+  openQueue(...args) { return this.controls.openQueue(...args); }
+  closeQueue(...args) { return this.controls.closeQueue(...args); }
+  toggleLyrics(...args) { return this.controls.toggleLyrics(...args); }
+  toggleShare(...args) { return this.controls.toggleShare(...args); }
+  cycleSpeed(...args) { return this.controls.cycleSpeed(...args); }
+  toggleSleepTimer(...args) { return this.controls.toggleSleepTimer(...args); }
+  openSleepMenu(...args) { return this.controls.openSleepMenu(...args); }
+  setSleepTimer(...args) { return this.controls.setSleepTimer(...args); }
+  setSleepTrackEnd(...args) { return this.controls.setSleepTrackEnd(...args); }
+  clearSleepTimer(...args) { return this.controls.clearSleepTimer(...args); }
+  fireSleepTimer(...args) { return this.controls.fireSleepTimer(...args); }
+  startSleepBadge(...args) { return this.controls.startSleepBadge(...args); }
+  updateSleepBadge(...args) { return this.controls.updateSleepBadge(...args); }
+  renderMiniPlayer(...args) { return this.render.renderMiniPlayer(...args); }
+  renderFullPlayer(...args) { return this.render.renderFullPlayer(...args); }
+  softUpdateDrawer(...args) { return this.render.softUpdateDrawer(...args); }
+  renderVideoInfo(...args) { return this.render.renderVideoInfo(...args); }
+  renderQueueList(...args) { return this.render.renderQueueList(...args); }
+  startProgressLoop(...args) { return this.sync.startProgressLoop(...args); }
+  stopProgressLoop(...args) { return this.sync.stopProgressLoop(...args); }
+  setPlayingUI(...args) { return this.sync.setPlayingUI(...args); }
+  updateProgressOnly(...args) { return this.sync.updateProgressOnly(...args); }
+  showCoverBuffer(...args) { return this.sync.showCoverBuffer(...args); }
+  hideCoverBuffer(...args) { return this.sync.hideCoverBuffer(...args); }
+  applyPlaybackErrorState(...args) { return this.sync.applyPlaybackErrorState(...args); }
+  moveQueueItem(...args) { return this.queue.moveQueueItem(...args); }
+  removeQueueItem(...args) { return this.queue.removeQueueItem(...args); }
+  clearQueue(...args) { return this.queue.clearQueue(...args); }
+  saveQueueAsPlaylist(...args) { return this.queue.saveQueueAsPlaylist(...args); }
+  setupVisualizer(...args) { return this.utils.setupVisualizer(...args); }
 }
 
 window.AUDIO_CDN_BASE = AUDIO_CDN_BASE;
