@@ -69,13 +69,11 @@ class Library {
   destroy() {}
   // DATA: related methods and behavior.
   data = {
-    // allSongs
     allSongs: (state) => {
       if (!window.MusicStore) return [];
       return Array.from(window.MusicStore.songCache.values());
     },
 
-    // allAlbums
     allAlbums: (state) => {
       if (!window.MusicStore) return [];
       const albums = [];
@@ -108,7 +106,6 @@ class Library {
       return albums;
     },
 
-    // allArtists
     allArtists: (state) => {
       if (!window.MusicStore) return [];
       const index = window.MusicStore.index || [];
@@ -140,7 +137,6 @@ class Library {
       });
     },
 
-    // allGenres
     allGenres: (state) => {
       const map = new Map();
       this.allSongs(state).forEach((song) => {
@@ -152,7 +148,6 @@ class Library {
         .sort((a, b) => b.count - a.count);
     },
 
-    // pipeline
     pipeline: (items) => {
       let out = [...items];
       const filter = this.filter;
@@ -193,7 +188,6 @@ class Library {
 
   // VIEWS: related methods and behavior.
   views = {
-    // albumCard
     albumCard: (album) => {
       const isFav = this.ui.favorites.isAlbum(album.albumId);
       const playData = this.esc(JSON.stringify({ artistId: album.artistId, albumId: album.albumId }));
@@ -226,7 +220,6 @@ class Library {
       `;
     },
 
-    // albumRow
     albumRow: (album) => {
       return `
         <div class="rowItem" data-artist-id="${this.esc(album.artistId)}" data-album-id="${this.esc(album.albumId)}">
@@ -242,7 +235,6 @@ class Library {
       `;
     },
 
-    // artistCard
     artistCard: (artist) => {
       return `
         <article class="artistCard" data-artist-id="${this.esc(artist.id)}">
@@ -256,7 +248,6 @@ class Library {
       `;
     },
 
-    // artistRow
     artistRow: (artist) => {
       return `
         <div class="rowItem" data-artist-id="${this.esc(artist.id)}">
@@ -272,7 +263,6 @@ class Library {
       `;
     },
 
-    // playlistCard
     playlistCard: (playlist, state) => {
       const covers = playlist.songs
         .map((id) => state.getSongById(id))
@@ -305,12 +295,10 @@ class Library {
       `;
     },
 
-    // genreCard
     genreCard: (genre) => {
       return `<article class="genreCard" data-genre="${this.esc(genre.name)}"><h3 class="genreName">${this.esc(genre.name)}</h3><p class="genreCount">${genre.count} song${genre.count === 1 ? "" : "s"}</p></article>`;
     },
 
-    // songRow
     songRow: (song, index, queue) => {
       const isFav = this.ui.favorites.isSong(song.id);
 
@@ -336,17 +324,14 @@ class Library {
       `;
     },
 
-    // emptyState
     emptyState: (title, description) => {
       return `<div class="emptyState"><div class="emptyIcon">${Icons.general.search(34)}</div><h3 class="emptyTitle">${this.esc(title)}</h3><p class="emptyDescription">${this.esc(description)}</p></div>`;
     },
 
-    // sectionHead
     sectionHead: (title, sub) => {
       return `<div class="resultsHeader"><div><h2 class="resultsTitle">${this.esc(title)}</h2><p class="resultsSubtitle">${this.esc(sub)}</p></div></div>`;
     },
 
-    // contentFor
     contentFor: (view) => {
       const state = this.ui.state;
 
@@ -402,7 +387,6 @@ class Library {
       `;
     },
 
-    // viewMeta
     viewMeta: (view) => {
       return (
         {
@@ -416,7 +400,6 @@ class Library {
       );
     },
 
-    // sortLabel
     sortLabel: () => {
       return {
         recent:     "Recently Added",
@@ -428,7 +411,6 @@ class Library {
       }[this.sort];
     },
 
-    // render
     render: () => {
       const tabs = [
         ["overview", "Overview"],
@@ -490,7 +472,6 @@ class Library {
 
   // EVENTS: related methods and behavior.
   events = {
-    // bindWhenReady
     bindWhenReady: (attempts = 0) => {
       const root = document.querySelector('[data-page="library"].bp');
       if (root) {
@@ -499,7 +480,6 @@ class Library {
       } else if (attempts < 60) setTimeout(() => this.bindWhenReady(attempts + 1), 50);
     },
 
-    // bindEvents
     bindEvents: (root) => {
       if (!root || root.browseDelegated) return;
       root.browseDelegated = true;
@@ -638,7 +618,6 @@ class Library {
 
   // SYNC: related methods and behavior.
   sync = {
-    // hydrateAll
     hydrateAll: async (root) => {
       if (!root) return;
       if (!this._loadingPromise) {
@@ -655,7 +634,6 @@ class Library {
       this.refreshContent(false);
     },
 
-    // refreshContent
     refreshContent: (withLoading = false) => {
       const root = this.getRoot();
       if (!root) return;
@@ -694,7 +672,6 @@ class Library {
       }
     },
 
-    // hydrate
     hydrate: (scope) => {
       if (!scope) return;
 
@@ -749,12 +726,10 @@ class Library {
 
   // MENUS: related methods and behavior.
   menus = {
-    // closeMenus
     closeMenus: () => {
       this.getRoot()?.querySelectorAll(".filterMenu").forEach((menu) => menu.remove());
     },
 
-    // openMenu
     openMenu: (anchorBtn, items, current, onSelect) => {
       this.closeMenus();
 
@@ -793,7 +768,6 @@ class Library {
       }, 0);
     },
 
-    // openFilterMenu
     openFilterMenu: (btn, type) => {
       const state = this.ui.state;
       let items = [];
@@ -831,7 +805,6 @@ class Library {
       });
     },
 
-    // openSortMenu
     openSortMenu: (btn) => {
       const items = [
         { value: "recent", label: "Recently Added" },
@@ -851,7 +824,6 @@ class Library {
 
   // CONTROLS: related methods and behavior.
   controls = {
-    // playArtist
     playArtist: async (artistId) => {
       const state = this.ui.state;
       const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
@@ -870,19 +842,16 @@ class Library {
 
   // UTILS: related methods and behavior.
   utils = {
-    // minutes
     minutes: (totalSeconds) => {
       if (!totalSeconds) return "";
       const m = Math.round(totalSeconds / 60);
       return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`;
     },
 
-    // esc
     esc: (text) => {
       return Utils.esc(text == null ? "" : String(text));
     },
 
-    // countFor
     countFor: (view) => {
       const state = this.ui.state;
       const fmt = (n) => `${n.toLocaleString()} item${n === 1 ? "" : "s"}`;
@@ -904,109 +873,44 @@ class Library {
       }
     },
 
-    // getRoot
     getRoot: () => {
       return document.querySelector('[data-page="library"].bp');
     },
   };
 
   // Backward-compatible API for existing route handlers.
-  allSongs(...args) {
-    return this.data.allSongs(...args);
-  }
-  allAlbums(...args) {
-    return this.data.allAlbums(...args);
-  }
-  allArtists(...args) {
-    return this.data.allArtists(...args);
-  }
-  allGenres(...args) {
-    return this.data.allGenres(...args);
-  }
-  pipeline(...args) {
-    return this.data.pipeline(...args);
-  }
-  albumCard(...args) {
-    return this.views.albumCard(...args);
-  }
-  albumRow(...args) {
-    return this.views.albumRow(...args);
-  }
-  artistCard(...args) {
-    return this.views.artistCard(...args);
-  }
-  artistRow(...args) {
-    return this.views.artistRow(...args);
-  }
-  playlistCard(...args) {
-    return this.views.playlistCard(...args);
-  }
-  genreCard(...args) {
-    return this.views.genreCard(...args);
-  }
-  songRow(...args) {
-    return this.views.songRow(...args);
-  }
-  emptyState(...args) {
-    return this.views.emptyState(...args);
-  }
-  sectionHead(...args) {
-    return this.views.sectionHead(...args);
-  }
-  contentFor(...args) {
-    return this.views.contentFor(...args);
-  }
-  viewMeta(...args) {
-    return this.views.viewMeta(...args);
-  }
-  sortLabel(...args) {
-    return this.views.sortLabel(...args);
-  }
-  render(...args) {
-    return this.views.render(...args);
-  }
-  bindWhenReady(...args) {
-    return this.events.bindWhenReady(...args);
-  }
-  bindEvents(...args) {
-    return this.events.bindEvents(...args);
-  }
-  async hydrateAll(...args) {
-    return this.sync.hydrateAll(...args);
-  }
-  refreshContent(...args) {
-    return this.sync.refreshContent(...args);
-  }
-  hydrate(...args) {
-    return this.sync.hydrate(...args);
-  }
-  closeMenus(...args) {
-    return this.menus.closeMenus(...args);
-  }
-  openMenu(...args) {
-    return this.menus.openMenu(...args);
-  }
-  openFilterMenu(...args) {
-    return this.menus.openFilterMenu(...args);
-  }
-  openSortMenu(...args) {
-    return this.menus.openSortMenu(...args);
-  }
-  async playArtist(...args) {
-    return this.controls.playArtist(...args);
-  }
-  minutes(...args) {
-    return this.utils.minutes(...args);
-  }
-  esc(...args) {
-    return this.utils.esc(...args);
-  }
-  countFor(...args) {
-    return this.utils.countFor(...args);
-  }
-  getRoot(...args) {
-    return this.utils.getRoot(...args);
-  }
+  allSongs(...args) { return this.data.allSongs(...args); }
+  allAlbums(...args) { return this.data.allAlbums(...args); }
+  allArtists(...args) { return this.data.allArtists(...args); }
+  allGenres(...args) { return this.data.allGenres(...args); }
+  pipeline(...args) { return this.data.pipeline(...args); }
+  albumCard(...args) { return this.views.albumCard(...args); }
+  albumRow(...args) { return this.views.albumRow(...args); }
+  artistCard(...args) { return this.views.artistCard(...args); }
+  artistRow(...args) { return this.views.artistRow(...args); }
+  playlistCard(...args) { return this.views.playlistCard(...args); }
+  genreCard(...args) { return this.views.genreCard(...args); }
+  songRow(...args) { return this.views.songRow(...args); }
+  emptyState(...args) { return this.views.emptyState(...args); }
+  sectionHead(...args) { return this.views.sectionHead(...args); }
+  contentFor(...args) { return this.views.contentFor(...args); }
+  viewMeta(...args) { return this.views.viewMeta(...args); }
+  sortLabel(...args) { return this.views.sortLabel(...args); }
+  render(...args) { return this.views.render(...args); }
+  bindWhenReady(...args) { return this.events.bindWhenReady(...args); }
+  bindEvents(...args) { return this.events.bindEvents(...args); }
+  async hydrateAll(...args) { return this.sync.hydrateAll(...args); }
+  refreshContent(...args) { return this.sync.refreshContent(...args); }
+  hydrate(...args) { return this.sync.hydrate(...args); }
+  closeMenus(...args) { return this.menus.closeMenus(...args); }
+  openMenu(...args) { return this.menus.openMenu(...args); }
+  openFilterMenu(...args) { return this.menus.openFilterMenu(...args); }
+  openSortMenu(...args) { return this.menus.openSortMenu(...args); }
+  async playArtist(...args) { return this.controls.playArtist(...args); }
+  minutes(...args) { return this.utils.minutes(...args); }
+  esc(...args) { return this.utils.esc(...args); }
+  countFor(...args) { return this.utils.countFor(...args); }
+  getRoot(...args) { return this.utils.getRoot(...args); }
 }
 
 window.Library = Library;
