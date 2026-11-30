@@ -498,75 +498,29 @@ class UIManager {
   };
 
   // Legacy APIs remain callable until existing consumers are migrated.
-  async ensurePage(...args) {
-    return this.navigation.ensurePage(...args);
-  }
-  navigate(...args) {
-    return this.navigation.navigate(...args);
-  }
-  editPlaylist(...args) {
-    return this.navigation.editPlaylist(...args);
-  }
-  async createPlaylist(...args) {
-    return this.navigation.createPlaylist(...args);
-  }
-  handlePopState(...args) {
-    return this.events.handlePopState(...args);
-  }
-  render(...args) {
-    return this.views.render(...args);
-  }
-  routes(...args) {
-    return this.views.routes(...args);
-  }
-  scrollSection(...args) {
-    return this.views.scrollSection(...args);
-  }
-  albumCard(...args) {
-    return this.views.albumCard(...args);
-  }
-  artistCard(...args) {
-    return this.views.artistCard(...args);
-  }
-  recentCard(...args) {
-    return this.views.recentCard(...args);
-  }
-  songRow(...args) {
-    return this.views.songRow(...args);
-  }
-  artistNameTooltip(...args) {
-    return this.views.artistNameTooltip(...args);
-  }
-  showSettingsModal(...args) {
-    return this.views.showSettingsModal(...args);
-  }
-  showShortcutsHelp(...args) {
-    return this.views.showShortcutsHelp(...args);
-  }
-  updateFullPlayer(...args) {
-    return this.sync.updateFullPlayer(...args);
-  }
-  refreshArtistContent(...args) {
-    return this.sync.refreshArtistContent(...args);
-  }
-  refreshFavoritesContent(...args) {
-    return this.sync.refreshFavoritesContent(...args);
-  }
-  async toggleFavAndReRender(...args) {
-    return this.sync.toggleFavAndReRender(...args);
-  }
-  scrollToTop(...args) {
-    return this.utils.scrollToTop(...args);
-  }
-  likeStatus(...args) {
-    return this.utils.likeStatus(...args);
-  }
-  async autoPlayDeepLink(...args) {
-    return this.playback.autoPlayDeepLink(...args);
-  }
-  init(...args) {
-    return this.lifecycle.init(...args);
-  }
+  async ensurePage(...args) { return this.navigation.ensurePage(...args); }
+  navigate(...args) { return this.navigation.navigate(...args); }
+  editPlaylist(...args) { return this.navigation.editPlaylist(...args); }
+  async createPlaylist(...args) { return this.navigation.createPlaylist(...args); }
+  handlePopState(...args) { return this.events.handlePopState(...args); }
+  render(...args) { return this.views.render(...args); }
+  routes(...args) { return this.views.routes(...args); }
+  scrollSection(...args) { return this.views.scrollSection(...args); }
+  albumCard(...args) { return this.views.albumCard(...args); }
+  artistCard(...args) { return this.views.artistCard(...args); }
+  recentCard(...args) { return this.views.recentCard(...args); }
+  songRow(...args) { return this.views.songRow(...args); }
+  artistNameTooltip(...args) { return this.views.artistNameTooltip(...args); }
+  showSettingsModal(...args) { return this.views.showSettingsModal(...args); }
+  showShortcutsHelp(...args) { return this.views.showShortcutsHelp(...args); }
+  updateFullPlayer(...args) { return this.sync.updateFullPlayer(...args); }
+  refreshArtistContent(...args) { return this.sync.refreshArtistContent(...args); }
+  refreshFavoritesContent(...args) { return this.sync.refreshFavoritesContent(...args); }
+  async toggleFavAndReRender(...args) { return this.sync.toggleFavAndReRender(...args); }
+  scrollToTop(...args) { return this.utils.scrollToTop(...args); }
+  likeStatus(...args) { return this.utils.likeStatus(...args); }
+  async autoPlayDeepLink(...args) { return this.playback.autoPlayDeepLink(...args); }
+  init(...args) { return this.lifecycle.init(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -1322,15 +1276,9 @@ class ContentEvents {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  setupHeartButton(...args) {
-    return this.events.setupHeartButton(...args);
-  }
-  attachPlaylistEditorEvents(...args) {
-    return this.events.attachPlaylistEditorEvents(...args);
-  }
-  attachContentEvents(...args) {
-    return this.events.attachContentEvents(...args);
-  }
+  setupHeartButton(...args) { return this.events.setupHeartButton(...args); }
+  attachPlaylistEditorEvents(...args) { return this.events.attachPlaylistEditorEvents(...args); }
+  attachContentEvents(...args) { return this.events.attachContentEvents(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -1459,30 +1407,14 @@ class OfflineCache {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  init(...args) {
-    return this.controls.init(...args);
-  }
-  cacheSong(...args) {
-    return this.controls.cacheSong(...args);
-  }
-  removeSong(...args) {
-    return this.controls.removeSong(...args);
-  }
-  deleteFromCacheDb(...args) {
-    return this.controls.deleteFromCacheDb(...args);
-  }
-  isCached(...args) {
-    return this.sync.isCached(...args);
-  }
-  queryStatus(...args) {
-    return this.sync.queryStatus(...args);
-  }
-  badgeRows(...args) {
-    return this.views.badgeRows(...args);
-  }
-  normalizeUrl(...args) {
-    return this.utils.normalizeUrl(...args);
-  }
+  init(...args) { return this.controls.init(...args); }
+  cacheSong(...args) { return this.controls.cacheSong(...args); }
+  removeSong(...args) { return this.controls.removeSong(...args); }
+  deleteFromCacheDb(...args) { return this.controls.deleteFromCacheDb(...args); }
+  isCached(...args) { return this.sync.isCached(...args); }
+  queryStatus(...args) { return this.sync.queryStatus(...args); }
+  badgeRows(...args) { return this.views.badgeRows(...args); }
+  normalizeUrl(...args) { return this.utils.normalizeUrl(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -1886,54 +1818,22 @@ class Search {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  openSearch(...args) {
-    return this.controls.openSearch(...args);
-  }
-  closeSearch(...args) {
-    return this.controls.closeSearch(...args);
-  }
-  async activateItem(...args) {
-    return this.controls.activateItem(...args);
-  }
-  attachResultEvents(...args) {
-    return this.events.attachResultEvents(...args);
-  }
-  bindKeyboard(...args) {
-    return this.events.bindKeyboard(...args);
-  }
-  renderHero(...args) {
-    return this.views.renderHero(...args);
-  }
-  songRow(...args) {
-    return this.views.songRow(...args);
-  }
-  albumCard(...args) {
-    return this.views.albumCard(...args);
-  }
-  artistCard(...args) {
-    return this.views.artistCard(...args);
-  }
-  playlistRow(...args) {
-    return this.views.playlistRow(...args);
-  }
-  renderDropdown(...args) {
-    return this.views.renderDropdown(...args);
-  }
-  resetResults(...args) {
-    return this.sync.resetResults(...args);
-  }
-  async updateDropdown(...args) {
-    return this.sync.updateDropdown(...args);
-  }
-  getResultsEl(...args) {
-    return this.utils.getResultsEl(...args);
-  }
-  collectHits(...args) {
-    return this.utils.collectHits(...args);
-  }
-  highlightText(...args) {
-    return this.utils.highlightText(...args);
-  }
+  openSearch(...args) { return this.controls.openSearch(...args); }
+  closeSearch(...args) { return this.controls.closeSearch(...args); }
+  async activateItem(...args) { return this.controls.activateItem(...args); }
+  attachResultEvents(...args) { return this.events.attachResultEvents(...args); }
+  bindKeyboard(...args) { return this.events.bindKeyboard(...args); }
+  renderHero(...args) { return this.views.renderHero(...args); }
+  songRow(...args) { return this.views.songRow(...args); }
+  albumCard(...args) { return this.views.albumCard(...args); }
+  artistCard(...args) { return this.views.artistCard(...args); }
+  playlistRow(...args) { return this.views.playlistRow(...args); }
+  renderDropdown(...args) { return this.views.renderDropdown(...args); }
+  resetResults(...args) { return this.sync.resetResults(...args); }
+  async updateDropdown(...args) { return this.sync.updateDropdown(...args); }
+  getResultsEl(...args) { return this.utils.getResultsEl(...args); }
+  collectHits(...args) { return this.utils.collectHits(...args); }
+  highlightText(...args) { return this.utils.highlightText(...args); }
 }
 
 // ////////////////////////////////////////////////////////////////////////
@@ -2086,15 +1986,9 @@ class ContextMenu {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  init(...args) {
-    return this.controls.init(...args);
-  }
-  show(...args) {
-    return this.controls.show(...args);
-  }
-  hide(...args) {
-    return this.controls.hide(...args);
-  }
+  init(...args) { return this.controls.init(...args); }
+  show(...args) { return this.controls.show(...args); }
+  hide(...args) { return this.controls.hide(...args); }
 }
 
 window.AppListeners = AppListeners;
