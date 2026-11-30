@@ -134,23 +134,6 @@ class AudioEngine {
     this.init();
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   get currentTime() {
     return this.audio.currentTime;
   }
@@ -168,7 +151,6 @@ class AudioEngine {
   }
   // LIFECYCLE: cohesive behavior and related operations.
   lifecycle = {
-    // init: original logic preserved.
     init: () => {
       this.audio.addEventListener("loadstart", () => {
         this.state.duration = 0;
@@ -221,7 +203,6 @@ class AudioEngine {
       });
     },
 
-    // restorePlaybackState: original logic preserved.
     restorePlaybackState: async (song, queue, time, wasPlaying) => {
       if (!song) return;
 
@@ -268,7 +249,6 @@ class AudioEngine {
 
   // CONTROLS: cohesive behavior and related operations.
   controls = {
-    // playSong: original logic preserved.
     playSong: (song, queue = null, autoplay = true, source = null) => {
       if (!song) return;
 
@@ -312,7 +292,6 @@ class AudioEngine {
       if (this.state.isDrawerOpen) window.uiManager?.updateFullPlayer();
     },
 
-    // togglePlay: original logic preserved.
     togglePlay: () => {
       if (!this.state.currentSong) return;
 
@@ -325,7 +304,6 @@ class AudioEngine {
       else this.audio.pause();
     },
 
-    // skipForward: original logic preserved.
     skipForward: () => {
       if (!this.state.queue.length) return;
 
@@ -339,7 +317,6 @@ class AudioEngine {
       this.playSong(this.state.queue[nextIndex]);
     },
 
-    // skipBack: original logic preserved.
     skipBack: () => {
       if (!this.state.queue.length) return;
 
@@ -353,7 +330,6 @@ class AudioEngine {
       this.playSong(this.state.queue[prevIndex]);
     },
 
-    // setVolume: original logic preserved.
     setVolume: (vol) => {
       this.state.volume = Utils.clamp(vol, 0, 1);
       this.audio.volume = this.state.volume;
@@ -361,7 +337,6 @@ class AudioEngine {
       this.emit("volumechange");
     },
 
-    // toggleMute: original logic preserved.
     toggleMute: () => {
       if (!this.state.isMuted) {
         this.state.lastVolume = this.state.volume > 0 ? this.state.volume : this.state.lastVolume || 1;
@@ -375,7 +350,6 @@ class AudioEngine {
       this.emit("volumechange");
     },
 
-    // toggleShuffle: original logic preserved.
     toggleShuffle: () => {
       this.state.isShuffled = !this.state.isShuffled;
 
@@ -400,7 +374,6 @@ class AudioEngine {
       this.emit("shufflechange");
     },
 
-    // cycleRepeat: original logic preserved.
     cycleRepeat: () => {
       const modes = ["off", "all", "one"];
       const idx = modes.indexOf(this.state.repeatMode);
@@ -412,25 +385,21 @@ class AudioEngine {
 
   // EVENTS: cohesive behavior and related operations.
   events = {
-    // on: original logic preserved.
     on: (event, cb) => {
       if (!this.listeners[event]) this.listeners[event] = [];
       this.listeners[event].push(cb);
     },
 
-    // off: original logic preserved.
     off: (event, cb) => {
       if (this.listeners[event]) {
         this.listeners[event] = this.listeners[event].filter((f) => f !== cb);
       }
     },
 
-    // emit: original logic preserved.
     emit: (event, data) => {
       (this.listeners[event] || []).forEach((cb) => cb(data));
     },
 
-    // handleEnded: original logic preserved.
     handleEnded: () => {
       if (this.state.repeatMode === "one") {
         this.audio.currentTime = 0;
@@ -452,7 +421,6 @@ class AudioEngine {
 
   // SYNC: cohesive behavior and related operations.
   sync = {
-    // setMediaSessionManager: original logic preserved.
     setMediaSessionManager: (manager) => {
       this.mediaSessionManager = manager;
     },
@@ -460,7 +428,6 @@ class AudioEngine {
 
   // HISTORY: cohesive behavior and related operations.
   history = {
-    // trackRecently: original logic preserved.
     trackRecently: (song) => {
       const id = song.id;
       const existing = this.state.recentlyPlayed.find((s) => String(s.id) === String(id));
@@ -476,7 +443,6 @@ class AudioEngine {
       );
     },
 
-    // trackPlayCount: original logic preserved.
     trackPlayCount: (songId) => {
       const sid = String(songId);
       this.state.playCounts.set(sid, (this.state.playCounts.get(sid) || 0) + 1);
@@ -610,19 +576,13 @@ class MediaSessionManager {
     document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
-
-
-
-
   // SYNC: cohesive behavior and related operations.
   sync = {
-    // updatePlaybackState: original logic preserved.
     updatePlaybackState: () => {
       if (!this.supported) return;
       navigator.mediaSession.playbackState = this.audio.paused ? "paused" : "playing";
     },
 
-    // updatePositionState: original logic preserved.
     updatePositionState: () => {
       if (!this.supported) return;
       if (!("setPositionState" in navigator.mediaSession)) return;
@@ -644,7 +604,6 @@ class MediaSessionManager {
       }
     },
 
-    // seekTo: original logic preserved.
     seekTo: (position) => {
       const duration = this.audio.duration;
       if (!Number.isFinite(duration)) return;
@@ -654,7 +613,6 @@ class MediaSessionManager {
 
   // METADATA: cohesive behavior and related operations.
   metadata = {
-    // imageCompiler: original logic preserved.
     imageCompiler: (artwork) => {
       if (!artwork) return [];
       if (typeof artwork !== "object") return [];
@@ -666,7 +624,6 @@ class MediaSessionManager {
       }).filter(Boolean);
     },
 
-    // buildMetadata: original logic preserved.
     buildMetadata: (song) => {
       return {
         title: song.title || song.name || "Unknown Title",
@@ -676,7 +633,6 @@ class MediaSessionManager {
       };
     },
 
-    // reapplyMetadata: original logic preserved.
     reapplyMetadata: () => {
       if (!this.supported || !this.pendingMetadata) return;
       if (navigator.mediaSession.metadata) return;
@@ -688,7 +644,6 @@ class MediaSessionManager {
       }
     },
 
-    // updateMetadata: original logic preserved.
     updateMetadata: (songData) => {
       if (!this.supported) return;
 
@@ -724,7 +679,6 @@ class MediaSessionManager {
       this.updatePositionState();
     },
 
-    // clearMetadata: original logic preserved.
     clearMetadata: () => {
       if (!this.supported) return;
 
@@ -744,7 +698,6 @@ class MediaSessionManager {
 
   // UTILS: cohesive behavior and related operations.
   utils = {
-    // isSupported: original logic preserved.
     isSupported: () => {
       return (
         typeof navigator !== "undefined" &&
@@ -754,7 +707,6 @@ class MediaSessionManager {
       );
     },
 
-    // isValidPosition: original logic preserved.
     isValidPosition: (duration, position, rate) => {
       return (
         Number.isFinite(duration) &&
@@ -766,7 +718,6 @@ class MediaSessionManager {
       );
     },
 
-    // detectMimeType: original logic preserved.
     detectMimeType: (url) => {
       const path = url.split("?")[0].split("#")[0].toLowerCase();
 
@@ -780,7 +731,6 @@ class MediaSessionManager {
       return null;
     },
 
-    // resolveSong: original logic preserved.
     resolveSong: (song) => {
       if (song.title && song.artist && song.artwork) return song;
       const enriched = this.state?.getSongById?.(song.id);
@@ -790,7 +740,6 @@ class MediaSessionManager {
 
   // EVENTS: cohesive behavior and related operations.
   events = {
-    // setupActions: original logic preserved.
     setupActions: () => {
       const ms = navigator.mediaSession;
       if (!ms) return;
@@ -835,14 +784,12 @@ class MediaSessionManager {
       });
     },
 
-    // attachAudio: original logic preserved.
     attachAudio: () => {
       for (const [eventName, handler] of this.audioListeners) {
         this.audio.addEventListener(eventName, handler);
       }
     },
 
-    // detachAudio: original logic preserved.
     detachAudio: () => {
       for (const [eventName, handler] of this.audioListeners) {
         this.audio.removeEventListener(eventName, handler);
@@ -852,7 +799,6 @@ class MediaSessionManager {
 
   // LIFECYCLE: cohesive behavior and related operations.
   lifecycle = {
-    // destroy: original logic preserved.
     destroy: () => {
       if (!this.supported) return;
 
@@ -924,44 +870,8 @@ class PlayerManager {
     this.videoKeyBound = false;
   }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   // EVENTS — operations grouped by responsibility.
   events = {
-    // bindAudioEvents — original method implementation.
     bindAudioEvents: () => {
       if (this.eventsBound) return;
 
@@ -1002,7 +912,6 @@ class PlayerManager {
       if (this.ui.state.isPlaying) this.startProgressLoop();
     },
 
-    // attachFullPlayerEvents — original method implementation.
     attachFullPlayerEvents: () => {
       const song = this.ui.state.currentSong;
 
@@ -1102,7 +1011,6 @@ class PlayerManager {
       this.updateSleepBadge();
     },
 
-    // attachVideoControls — original method implementation.
     attachVideoControls: () => {
       const drawer = document.getElementById("full-player-drawer");
       if (!drawer) return;
@@ -1231,14 +1139,12 @@ class PlayerManager {
 
   // CONTROLS — operations grouped by responsibility.
   controls = {
-    // openDrawer — original method implementation.
     openDrawer: () => {
       this.ui.state.isDrawerOpen = true;
       document.getElementById("player-drawer-overlay").classList.add("open");
       this.renderFullPlayer();
     },
 
-    // closeDrawer — original method implementation.
     closeDrawer: () => {
       if (this.ui.state.isVideoOpen) this.ui.videoController?.close({ resumeAudio: false });
 
@@ -1255,14 +1161,12 @@ class PlayerManager {
       }
     },
 
-    // toggleQueue — original method implementation.
     toggleQueue: () => {
       this.ui.state.isQueueOpen = !this.ui.state.isQueueOpen;
       document.getElementById("queue-modal")?.classList.toggle("open", this.ui.state.isQueueOpen);
       if (this.ui.state.isQueueOpen) this.renderQueueList();
     },
 
-    // openQueue — original method implementation.
     openQueue: () => {
       if (this.ui.state.isQueueOpen) return;
       this.ui.state.isQueueOpen = true;
@@ -1270,13 +1174,11 @@ class PlayerManager {
       this.renderQueueList();
     },
 
-    // closeQueue — original method implementation.
     closeQueue: () => {
       this.ui.state.isQueueOpen = false;
       document.getElementById("queue-modal")?.classList.remove("open");
     },
 
-    // toggleLyrics — original method implementation.
     toggleLyrics: () => {
       this.ui.state.isLyricsOpen = !this.ui.state.isLyricsOpen;
       document
@@ -1284,7 +1186,6 @@ class PlayerManager {
         ?.classList.toggle("visible", this.ui.state.isLyricsOpen);
     },
 
-    // toggleShare — original method implementation.
     toggleShare: () => {
       const song = this.ui.state.currentSong;
       if (!song) return;
@@ -1301,7 +1202,6 @@ class PlayerManager {
       }
     },
 
-    // cycleSpeed — original method implementation.
     cycleSpeed: () => {
       const speeds = [0.5, 1, 1.5, 2];
       const idx = (speeds.indexOf(this.ui.state.playbackRate) + 1) % speeds.length;
@@ -1315,12 +1215,10 @@ class PlayerManager {
       }
     },
 
-    // toggleSleepTimer — original method implementation.
     toggleSleepTimer: () => {
       this.openSleepMenu();
     },
 
-    // openSleepMenu — original method implementation.
     openSleepMenu: () => {
       const state = this.ui.state;
       const minutes = [5, 15, 30, 45, 60];
@@ -1362,7 +1260,6 @@ class PlayerManager {
       });
     },
 
-    // setSleepTimer — original method implementation.
     setSleepTimer: (minutes) => {
       const state = this.ui.state;
       this.clearSleepTimer({ silent: true });
@@ -1376,7 +1273,6 @@ class PlayerManager {
       state.showToast(`Sleep timer: ${minutes} min`);
     },
 
-    // setSleepTrackEnd — original method implementation.
     setSleepTrackEnd: () => {
       const state = this.ui.state;
       this.clearSleepTimer({ silent: true });
@@ -1388,7 +1284,6 @@ class PlayerManager {
       state.showToast("Sleep timer: stops after the current track");
     },
 
-    // clearSleepTimer — original method implementation.
     clearSleepTimer: ({ silent = false } = {}) => {
       const state = this.ui.state;
 
@@ -1408,7 +1303,6 @@ class PlayerManager {
       if (!silent) state.showToast("Sleep timer off");
     },
 
-    // fireSleepTimer — original method implementation.
     fireSleepTimer: () => {
       const state = this.ui.state;
       state.sleepTimerId = null;
@@ -1420,14 +1314,12 @@ class PlayerManager {
       state.showToast("Sleep timer ended");
     },
 
-    // startSleepBadge — original method implementation.
     startSleepBadge: () => {
       if (this.sleepBadgeTimer) clearInterval(this.sleepBadgeTimer);
       this.updateSleepBadge();
       this.sleepBadgeTimer = setInterval(() => this.updateSleepBadge(), 1000);
     },
 
-    // updateSleepBadge — original method implementation.
     updateSleepBadge: () => {
       const btn = document.getElementById("sleep-btn");
       if (!btn) return;
@@ -1457,7 +1349,6 @@ class PlayerManager {
 
   // RENDER — operations grouped by responsibility.
   render = {
-    // renderMiniPlayer — original method implementation.
     renderMiniPlayer: () => {
       this.bindAudioEvents();
 
@@ -1530,7 +1421,6 @@ class PlayerManager {
       window.appShell?.syncRailPlayer?.();
     },
 
-    // renderFullPlayer — original method implementation.
     renderFullPlayer: () => {
       const oldDrawer = document.getElementById("full-player-drawer");
       const state = this.ui.state;
@@ -1645,7 +1535,6 @@ class PlayerManager {
       }
     },
 
-    // softUpdateDrawer — original method implementation.
     softUpdateDrawer: (drawer) => {
       const song = this.ui.state.currentSong;
       if (!song) return;
@@ -1688,7 +1577,6 @@ class PlayerManager {
       }
     },
 
-    // renderVideoInfo — original method implementation.
     renderVideoInfo: (drawer) => {
       const info = this.ui.state.videoInfo;
 
@@ -1741,7 +1629,6 @@ class PlayerManager {
       });
     },
 
-    // renderQueueList — original method implementation.
     renderQueueList: () => {
       const list = document.getElementById("queue-list");
       if (!list) return;
@@ -1822,7 +1709,6 @@ class PlayerManager {
 
   // SYNC — operations grouped by responsibility.
   sync = {
-    // startProgressLoop — original method implementation.
     startProgressLoop: () => {
       if (this.rafId) return;
       const tick = () => {
@@ -1832,7 +1718,6 @@ class PlayerManager {
       this.rafId = requestAnimationFrame(tick);
     },
 
-    // stopProgressLoop — original method implementation.
     stopProgressLoop: () => {
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
@@ -1841,7 +1726,6 @@ class PlayerManager {
       this.updateProgressOnly();
     },
 
-    // setPlayingUI — original method implementation.
     setPlayingUI: (isPlaying) => {
       const label = `<span class="miniToggleLabel">${isPlaying ? "Pause" : "Play"}</span>`;
       const playSVG = Icons.player.play(22);
@@ -1859,7 +1743,6 @@ class PlayerManager {
       }
     },
 
-    // updateProgressOnly — original method implementation.
     updateProgressOnly: () => {
       const state = this.ui.state;
       const pct = state.duration ? (state.currentTime / state.duration) * 100 : 0;
@@ -1882,7 +1765,6 @@ class PlayerManager {
       window.appShell?.syncRailProgress?.(pctStr, cur, total);
     },
 
-    // showCoverBuffer — original method implementation.
     showCoverBuffer: () => {
       this.coverBufferVisible = true;
       const cover = document.querySelector("#player-bar-container .mini-cover");
@@ -1897,7 +1779,6 @@ class PlayerManager {
       cover.appendChild(overlay);
     },
 
-    // hideCoverBuffer — original method implementation.
     hideCoverBuffer: () => {
       this.coverBufferVisible = false;
       document
@@ -1905,7 +1786,6 @@ class PlayerManager {
         .forEach((el) => el.remove());
     },
 
-    // applyPlaybackErrorState — original method implementation.
     applyPlaybackErrorState: () => {
       const state = this.ui.state;
       const hasError = !!(state.audioError && state.currentSong && state.audioError === state.currentSong.id);
@@ -1934,7 +1814,6 @@ class PlayerManager {
 
   // QUEUE — operations grouped by responsibility.
   queue = {
-    // moveQueueItem — original method implementation.
     moveQueueItem: (from, to) => {
       const state = this.ui.state;
       if (from < 0 || from >= state.queue.length || to < 0 || to >= state.queue.length) return;
@@ -1949,7 +1828,6 @@ class PlayerManager {
       this.renderQueueList();
     },
 
-    // removeQueueItem — original method implementation.
     removeQueueItem: (idx) => {
       const state = this.ui.state;
       if (idx < 0 || idx >= state.queue.length) return;
@@ -1964,7 +1842,6 @@ class PlayerManager {
       state.showToast("Removed from queue");
     },
 
-    // clearQueue — original method implementation.
     clearQueue: () => {
       const state = this.ui.state;
       const current = state.queue[state.queueIndex] || state.currentSong;
@@ -1974,7 +1851,6 @@ class PlayerManager {
       state.showToast("Queue cleared");
     },
 
-    // saveQueueAsPlaylist — original method implementation.
     saveQueueAsPlaylist: () => {
       const state = this.ui.state;
       const remaining = state.queue.slice(Math.max(0, state.queueIndex + 1));
@@ -2016,7 +1892,6 @@ class PlayerManager {
 
   // UTILS — operations grouped by responsibility.
   utils = {
-    // setupVisualizer — original method implementation.
     setupVisualizer: () => {
       const canvas = document.getElementById("visualizer");
       if (!canvas) return;
