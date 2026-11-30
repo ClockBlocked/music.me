@@ -2039,139 +2039,158 @@ class ContextMenu {
     this.init();
   }
 
-  init() {
-    document.addEventListener("click", () => this.hide());
 
-    document.addEventListener("scroll", (e) => {
-      if (this.el && this.el.contains(e.target)) return;
+
+  // CONTROLS: cohesive behavior and related operations.
+  controls = {
+    // init: original logic preserved.
+    init: () => {
+      document.addEventListener("click", () => this.hide());
+
+      document.addEventListener("scroll", (e) => {
+        if (this.el && this.el.contains(e.target)) return;
+        this.hide();
+      }, true);
+
+      window.addEventListener("resize", () => this.hide());
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") this.hide();
+      });
+    },
+
+    // show: original logic preserved.
+    show: (x, y, data) => {
       this.hide();
-    }, true);
 
-    window.addEventListener("resize", () => this.hide());
+      const menu = document.createElement("div");
+      menu.id = "mybeats-context-menu";
+      menu.className = "mb-context-menu";
 
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") this.hide();
-    });
-  }
-
-  show(x, y, data) {
-    this.hide();
-
-    const menu = document.createElement("div");
-    menu.id = "mybeats-context-menu";
-    menu.className = "mb-context-menu";
-
-    let items = "";
-    if (data.songId) {
-      const song = window.uiManager?.state?.getSongById(data.songId);
-      if (song) {
-        const isFav = window.uiManager.favorites.isSong(data.songId);
+      let items = "";
+      if (data.songId) {
+        const song = window.uiManager?.state?.getSongById(data.songId);
+        if (song) {
+          const isFav = window.uiManager.favorites.isSong(data.songId);
+          items += `
+          <span class="dropdownHeader">Song Options</span>
+          <div class="mb-ctx-divider"></div>
+            <button class="mb-ctx-item" data-ctx="play-song" data-id="${data.songId}"><i class='faudsb fa-circle-play'></i> Play</button>
+            <button class="mb-ctx-item" data-ctx="fav-song" data-id="${data.songId}"><i class="fa-solid fa-heart ${isFav ? "liked-icon" : "not-liked-icon"}"></i> ${isFav ? "Remove from Favorites" : "Add to Favorites"}</button>
+            <button class="mb-ctx-item" data-ctx="add-playlist" data-id="${data.songId}"><i class='faudsb fa-album-collection-circle-plus'></i> Add to Playlist</button>
+          `;
+        }
+      }
+      if (data.albumId && data.artistId) {
         items += `
-        <span class="dropdownHeader">Song Options</span>
-        <div class="mb-ctx-divider"></div>
-          <button class="mb-ctx-item" data-ctx="play-song" data-id="${data.songId}"><i class='faudsb fa-circle-play'></i> Play</button>
-          <button class="mb-ctx-item" data-ctx="fav-song" data-id="${data.songId}"><i class="fa-solid fa-heart ${isFav ? "liked-icon" : "not-liked-icon"}"></i> ${isFav ? "Remove from Favorites" : "Add to Favorites"}</button>
-          <button class="mb-ctx-item" data-ctx="add-playlist" data-id="${data.songId}"><i class='faudsb fa-album-collection-circle-plus'></i> Add to Playlist</button>
+          <span class="dropdownHeader">Album Options</span>
+          <div class="mb-ctx-divider"></div>      
+          <button class="mb-ctx-item" data-ctx="play-album" data-artist="${data.artistId}" data-album="${data.albumId}"><i class='faudsb fa-circle-play'></i> Play Album</button>
+          <button class="mb-ctx-item" data-ctx="shuffle-album" data-artist="${data.artistId}" data-album="${data.albumId}"><i class='faudsb fa-shuffle'></i> Shuffle Album</button>
+          <button class="mb-ctx-item" data-ctx="view-album" data-artist="${data.artistId}" data-album="${data.albumId}"><i class='faudsb fa-album-circle-user'></i> View Album</button>
         `;
       }
-    }
-    if (data.albumId && data.artistId) {
-      items += `
-        <span class="dropdownHeader">Album Options</span>
-        <div class="mb-ctx-divider"></div>      
-        <button class="mb-ctx-item" data-ctx="play-album" data-artist="${data.artistId}" data-album="${data.albumId}"><i class='faudsb fa-circle-play'></i> Play Album</button>
-        <button class="mb-ctx-item" data-ctx="shuffle-album" data-artist="${data.artistId}" data-album="${data.albumId}"><i class='faudsb fa-shuffle'></i> Shuffle Album</button>
-        <button class="mb-ctx-item" data-ctx="view-album" data-artist="${data.artistId}" data-album="${data.albumId}"><i class='faudsb fa-album-circle-user'></i> View Album</button>
-      `;
-    }
-    if (data.artistId && !data.albumId) {
-      items += `
-        <span class="dropdownHeader">Artist Options</span>
-        <div class="mb-ctx-divider"></div>
-        <button class="mb-ctx-item" data-ctx="view-artist" data-artist="${data.artistId}"><i class='faudsb fa-square-user'></i> View Artist</button>
-        <button class="mb-ctx-item" data-ctx="play-artist" data-artist="${data.artistId}"><i class='faudsb fa-circle-play'></i> Play Artist</button>
-        <button class="mb-ctx-item" data-ctx="fav-artist" data-artist="${data.artistId}"><i class="fa-solid fa-heart not-liked-icon"></i> Favorite Artist</button>
-      `;
-    }
-    if (data.playlistId) {
-      items += `
-        <span class="dropdownHeader">Playlist Options</span>
-        <div class="mb-ctx-divider"></div>
-        <button class="mb-ctx-item" data-ctx="play-playlist" data-playlist="${data.playlistId}"><i class='faudsb fa-circle-play'></i> Play Playlist</button>
-        <button class="mb-ctx-item" data-ctx="shuffle-playlist" data-playlist="${data.playlistId}"><i class='faudsb fa-shuffle'></i> Shuffle Playlist</button>
-        <button class="mb-ctx-item" data-ctx="edit-playlist" data-playlist="${data.playlistId}"><i class='faudsb fa-file-pen'></i> Edit Playlist</button>
-      `;
-    }
-    if (!items) return;
+      if (data.artistId && !data.albumId) {
+        items += `
+          <span class="dropdownHeader">Artist Options</span>
+          <div class="mb-ctx-divider"></div>
+          <button class="mb-ctx-item" data-ctx="view-artist" data-artist="${data.artistId}"><i class='faudsb fa-square-user'></i> View Artist</button>
+          <button class="mb-ctx-item" data-ctx="play-artist" data-artist="${data.artistId}"><i class='faudsb fa-circle-play'></i> Play Artist</button>
+          <button class="mb-ctx-item" data-ctx="fav-artist" data-artist="${data.artistId}"><i class="fa-solid fa-heart not-liked-icon"></i> Favorite Artist</button>
+        `;
+      }
+      if (data.playlistId) {
+        items += `
+          <span class="dropdownHeader">Playlist Options</span>
+          <div class="mb-ctx-divider"></div>
+          <button class="mb-ctx-item" data-ctx="play-playlist" data-playlist="${data.playlistId}"><i class='faudsb fa-circle-play'></i> Play Playlist</button>
+          <button class="mb-ctx-item" data-ctx="shuffle-playlist" data-playlist="${data.playlistId}"><i class='faudsb fa-shuffle'></i> Shuffle Playlist</button>
+          <button class="mb-ctx-item" data-ctx="edit-playlist" data-playlist="${data.playlistId}"><i class='faudsb fa-file-pen'></i> Edit Playlist</button>
+        `;
+      }
+      if (!items) return;
 
-    menu.innerHTML = items;
-    document.body.appendChild(menu);
-    this.el = menu;
+      menu.innerHTML = items;
+      document.body.appendChild(menu);
+      this.el = menu;
 
-    const margin = 8;
-    const w = menu.offsetWidth;
-    const h = menu.offsetHeight;
-    let posX = x;
-    let posY = y;
+      const margin = 8;
+      const w = menu.offsetWidth;
+      const h = menu.offsetHeight;
+      let posX = x;
+      let posY = y;
 
-    if (posX + w > window.innerWidth - margin) posX = window.innerWidth - w - margin;
-    if (posY + h > window.innerHeight - margin) posY = window.innerHeight - h - margin;
-    if (posX < margin) posX = margin;
-    if (posY < margin) posY = margin;
+      if (posX + w > window.innerWidth - margin) posX = window.innerWidth - w - margin;
+      if (posY + h > window.innerHeight - margin) posY = window.innerHeight - h - margin;
+      if (posX < margin) posX = margin;
+      if (posY < margin) posY = margin;
 
-    menu.style.left = posX + "px";
-    menu.style.top = posY + "px";
+      menu.style.left = posX + "px";
+      menu.style.top = posY + "px";
 
-    requestAnimationFrame(() => {
-      if (this.el === menu) menu.classList.add("mb-context-menu-visible");
-    });
-
-    menu.querySelectorAll(".mb-ctx-item").forEach((btn) => {
-      btn.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        const action = btn.dataset.ctx;
-        const id = btn.dataset.id;
-        const artistId = btn.dataset.artist;
-        const albumId = btn.dataset.album;
-        const playlistId = btn.dataset.playlist;
-        const state = window.uiManager?.state;
-
-        switch (action) {
-          case "play-song": { const song = state?.getSongById(id); if (song) window.uiManager.audioPlayer.playSong(song, null, true, "context"); break; }
-          case "fav-song": { const song = state?.getSongById(id); if (song) window.uiManager.favorites.toggleSong(song); break; }
-          case "add-playlist": { const song = state?.getSongById(id); if (song) window.favoritesPlaylists?.addToPlaylistModal?.(song); break; }
-          case "play-album": { const q = await Utils.albumQueue(artistId, albumId); if (q.length) window.uiManager.audioPlayer.playSong(q[0], q, true, "album"); break; }
-          case "shuffle-album": { const q = await Utils.albumQueue(artistId, albumId); if (q.length) { const sh = Utils.shuffle(q); window.uiManager.audioPlayer.playSong(sh[0], sh, true, "album"); } break; }
-          case "view-album": window.uiManager.navigate("artist", artistId, albumId); break;
-          case "view-artist": window.uiManager.navigate("artist", artistId); break;
-          case "play-artist": {
-            const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
-            if (artist?.albums?.length) {
-              const q = await Utils.albumQueue(artistId, artist.albums[0].id);
-              if (q.length) window.uiManager.audioPlayer.playSong(q[0], q, true, "album");
-            }
-            break;
-          }
-          case "fav-artist": window.favoritesPlaylists?.toggleArtist?.(artistId); break;
-          case "play-playlist": { const q = state?.buildPlaylistQueue(playlistId); if (q?.length) window.uiManager.audioPlayer.playSong(q[0], q, true, "playlist"); break; }
-          case "shuffle-playlist": { const q = state?.buildPlaylistQueue(playlistId); if (q?.length) { const sh = Utils.shuffle(q); window.uiManager.audioPlayer.playSong(sh[0], sh, true, "playlist"); } break; }
-          case "edit-playlist": window.uiManager.editPlaylist(playlistId); break;
-        }
-        this.hide();
+      requestAnimationFrame(() => {
+        if (this.el === menu) menu.classList.add("mb-context-menu-visible");
       });
-    });
+
+      menu.querySelectorAll(".mb-ctx-item").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const action = btn.dataset.ctx;
+          const id = btn.dataset.id;
+          const artistId = btn.dataset.artist;
+          const albumId = btn.dataset.album;
+          const playlistId = btn.dataset.playlist;
+          const state = window.uiManager?.state;
+
+          switch (action) {
+            case "play-song": { const song = state?.getSongById(id); if (song) window.uiManager.audioPlayer.playSong(song, null, true, "context"); break; }
+            case "fav-song": { const song = state?.getSongById(id); if (song) window.uiManager.favorites.toggleSong(song); break; }
+            case "add-playlist": { const song = state?.getSongById(id); if (song) window.favoritesPlaylists?.addToPlaylistModal?.(song); break; }
+            case "play-album": { const q = await Utils.albumQueue(artistId, albumId); if (q.length) window.uiManager.audioPlayer.playSong(q[0], q, true, "album"); break; }
+            case "shuffle-album": { const q = await Utils.albumQueue(artistId, albumId); if (q.length) { const sh = Utils.shuffle(q); window.uiManager.audioPlayer.playSong(sh[0], sh, true, "album"); } break; }
+            case "view-album": window.uiManager.navigate("artist", artistId, albumId); break;
+            case "view-artist": window.uiManager.navigate("artist", artistId); break;
+            case "play-artist": {
+              const artist = await window.MusicStore.loadArtist(artistId).catch(() => null);
+              if (artist?.albums?.length) {
+                const q = await Utils.albumQueue(artistId, artist.albums[0].id);
+                if (q.length) window.uiManager.audioPlayer.playSong(q[0], q, true, "album");
+              }
+              break;
+            }
+            case "fav-artist": window.favoritesPlaylists?.toggleArtist?.(artistId); break;
+            case "play-playlist": { const q = state?.buildPlaylistQueue(playlistId); if (q?.length) window.uiManager.audioPlayer.playSong(q[0], q, true, "playlist"); break; }
+            case "shuffle-playlist": { const q = state?.buildPlaylistQueue(playlistId); if (q?.length) { const sh = Utils.shuffle(q); window.uiManager.audioPlayer.playSong(sh[0], sh, true, "playlist"); } break; }
+            case "edit-playlist": window.uiManager.editPlaylist(playlistId); break;
+          }
+          this.hide();
+        });
+      });
+    },
+
+    // hide: original logic preserved.
+    hide: () => {
+      if (!this.el) return;
+      const el = this.el;
+      this.el = null;
+
+      el.classList.remove("mb-context-menu-visible");
+
+      const done = () => el.remove();
+      el.addEventListener("transitionend", done, { once: true });
+      setTimeout(done, 250);
+    },
+  };
+
+  // Compatibility: flat method names still delegate to their original implementations.
+  init(...args) {
+    return this.controls.init(...args);
   }
-
-  hide() {
-    if (!this.el) return;
-    const el = this.el;
-    this.el = null;
-
-    el.classList.remove("mb-context-menu-visible");
-
-    const done = () => el.remove();
-    el.addEventListener("transitionend", done, { once: true });
-    setTimeout(done, 250);
+  show(...args) {
+    return this.controls.show(...args);
+  }
+  hide(...args) {
+    return this.controls.hide(...args);
   }
 }
 
