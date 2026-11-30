@@ -15,7 +15,6 @@ class Favorites {
 
   // VIEWS: related methods and behavior.
   views = {
-    // emptyState
     emptyState: (emoji, title, description) => {
       return `
         <div class="emptyState animate-fadeInUp" style="text-align: center; padding: 4rem 0;">
@@ -26,7 +25,6 @@ class Favorites {
       `;
     },
 
-    // renderSongCards
     renderSongCards: (songs) => {
       if (!songs.length) return "";
 
@@ -71,7 +69,6 @@ class Favorites {
       `;
     },
 
-    // renderAlbumCards
     renderAlbumCards: (albums) => {
       return `
         <div class="ui-grid album-grid animate-fadeInUp">
@@ -96,7 +93,6 @@ class Favorites {
       `;
     },
 
-    // renderArtistCards
     renderArtistCards: (artists) => {
       return `
         <div class="ui-grid animate-fadeInUp">
@@ -116,7 +112,6 @@ class Favorites {
       `;
     },
 
-    // renderPlaylistCards
     renderPlaylistCards: (playlists) => {
       const state = this.ui.state;
 
@@ -147,7 +142,6 @@ class Favorites {
       `;
     },
 
-    // render
     render: () => {
       const state = this.ui.state;
 
@@ -176,7 +170,6 @@ class Favorites {
       `;
     },
 
-    // tabContent
     tabContent: async (tab) => {
       const state = this.ui.state;
 
@@ -234,7 +227,6 @@ class Favorites {
 
   // EVENTS: related methods and behavior.
   events = {
-    // bindWhenReady
     bindWhenReady: async (attempts = 0) => {
       const root = document.querySelector('[data-page="favorites"]');
       if (!root) {
@@ -249,30 +241,14 @@ class Favorites {
   };
 
   // Backward-compatible API for existing route handlers.
-  emptyState(...args) {
-    return this.views.emptyState(...args);
-  }
-  renderSongCards(...args) {
-    return this.views.renderSongCards(...args);
-  }
-  renderAlbumCards(...args) {
-    return this.views.renderAlbumCards(...args);
-  }
-  renderArtistCards(...args) {
-    return this.views.renderArtistCards(...args);
-  }
-  renderPlaylistCards(...args) {
-    return this.views.renderPlaylistCards(...args);
-  }
-  render(...args) {
-    return this.views.render(...args);
-  }
-  async tabContent(...args) {
-    return this.views.tabContent(...args);
-  }
-  async bindWhenReady(...args) {
-    return this.events.bindWhenReady(...args);
-  }
+  emptyState(...args) { return this.views.emptyState(...args); }
+  renderSongCards(...args) { return this.views.renderSongCards(...args); }
+  renderAlbumCards(...args) { return this.views.renderAlbumCards(...args); }
+  renderArtistCards(...args) { return this.views.renderArtistCards(...args); }
+  renderPlaylistCards(...args) { return this.views.renderPlaylistCards(...args); }
+  render(...args) { return this.views.render(...args); }
+  async tabContent(...args) { return this.views.tabContent(...args); }
+  async bindWhenReady(...args) { return this.events.bindWhenReady(...args); }
 }
 
 window.Favorites = Favorites;
