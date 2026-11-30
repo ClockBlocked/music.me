@@ -1391,106 +1391,159 @@ class OfflineCache {
     this.init();
   }
 
-  normalizeUrl(song) {
-    if (!song?.downloadPath) return "";
-    try { return new URL(song.downloadPath, window.location.origin).href; }
-    catch (e) { return song.downloadPath; }
-  }
 
-  isCached(song) {
-    const absolute = this.normalizeUrl(song);
-    return this.cachedUrls.has(absolute) || this.cachedUrls.has(song?.downloadPath);
-  }
 
-  init() {
-    if (!("serviceWorker" in navigator)) return;
-    if (!this.listening) {
-      this.listening = true;
-      navigator.serviceWorker.addEventListener("message", (event) => {
-        const data = event.data;
-        if (!data || !data.type) return;
-        if (data.type === "CACHE_STATUS_RESULT") {
-          const urls = data.songs?.urls || [];
-          this.cachedUrls = new Set(urls);
-          this.badgeRows();
+
+
+
+
+
+  // CONTROLS: cohesive behavior and related operations.
+  controls = {
+    // init: original logic preserved.
+    init: () => {
+      if (!("serviceWorker" in navigator)) return;
+      if (!this.listening) {
+        this.listening = true;
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          const data = event.data;
+          if (!data || !data.type) return;
+          if (data.type === "CACHE_STATUS_RESULT") {
+            const urls = data.songs?.urls || [];
+            this.cachedUrls = new Set(urls);
+            this.badgeRows();
+          }
+          if (data.type === "SONG_CACHED" && data.url) {
+            this.cachedUrls.add(data.url);
+            this.badgeRows();
+            this.state.showToast("Song available offline");
+          }
+        });
+      }
+      this.queryStatus();
+      window.addEventListener("sw:controller-change", () => this.queryStatus());
+      window.addEventListener("sw:ready", () => this.queryStatus());
+    },
+
+    // cacheSong: original logic preserved.
+    cacheSong: (song) => {
+      if (!song?.downloadPath) return;
+      if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) {
+        this.state.showToast("Offline caching unavailable");
+        return;
+      }
+      if (this.isCached(song)) { this.state.showToast("Already available offline"); return; }
+      navigator.serviceWorker.controller.postMessage({ type: "CACHE_SONG", url: this.normalizeUrl(song) });
+      this.state.showToast("Caching song for offline…");
+    },
+
+    // removeSong: original logic preserved.
+    removeSong: (song) => {
+      if (!song?.downloadPath) return;
+      const absolute = this.normalizeUrl(song);
+      this.cachedUrls.delete(absolute);
+      this.cachedUrls.delete(song.downloadPath);
+      this.deleteFromCacheDb(absolute);
+      this.deleteFromCacheDb(song.downloadPath);
+      this.badgeRows();
+      this.state.showToast("Offline copy removed");
+    },
+
+    // deleteFromCacheDb: original logic preserved.
+    deleteFromCacheDb: (url) => {
+      try {
+        const request = indexedDB.open("mybeats-cache", 1);
+        request.onsuccess = () => {
+          try {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("songs")) { db.close(); return; }
+            const tx = db.transaction("songs", "readwrite");
+            tx.objectStore("songs").delete(url);
+            tx.oncomplete = () => db.close();
+            tx.onerror = () => db.close();
+          } catch (e) {}
+        };
+      } catch (e) {}
+    },
+  };
+
+  // SYNC: cohesive behavior and related operations.
+  sync = {
+    // isCached: original logic preserved.
+    isCached: (song) => {
+      const absolute = this.normalizeUrl(song);
+      return this.cachedUrls.has(absolute) || this.cachedUrls.has(song?.downloadPath);
+    },
+
+    // queryStatus: original logic preserved.
+    queryStatus: () => {
+      const send = () => {
+        if (navigator.serviceWorker?.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: "GET_CACHE_STATUS" });
         }
-        if (data.type === "SONG_CACHED" && data.url) {
-          this.cachedUrls.add(data.url);
-          this.badgeRows();
-          this.state.showToast("Song available offline");
+      };
+      if (navigator.serviceWorker?.controller) send();
+      else if (navigator.serviceWorker?.ready) navigator.serviceWorker.ready.then(send).catch(() => {});
+    },
+  };
+
+  // VIEWS: cohesive behavior and related operations.
+  views = {
+    // badgeRows: original logic preserved.
+    badgeRows: () => {
+      document.querySelectorAll("[data-song-id]").forEach((row) => {
+        const song = this.state.getSongById(row.dataset.songId);
+        if (!song) return;
+        const has = this.isCached(song);
+        const existing = row.querySelector(".offline-badge");
+        if (has && !existing) {
+          const badge = document.createElement("span");
+          badge.className = "offline-badge";
+          badge.title = "Available offline";
+          badge.innerHTML = Icons.general.checkBadge(12);
+          const host = row.querySelector(".time") || row;
+          host.appendChild(badge);
+        } else if (!has && existing) {
+          existing.remove();
         }
       });
-    }
-    this.queryStatus();
-    window.addEventListener("sw:controller-change", () => this.queryStatus());
-    window.addEventListener("sw:ready", () => this.queryStatus());
-  }
+    },
+  };
 
-  queryStatus() {
-    const send = () => {
-      if (navigator.serviceWorker?.controller) {
-        navigator.serviceWorker.controller.postMessage({ type: "GET_CACHE_STATUS" });
-      }
-    };
-    if (navigator.serviceWorker?.controller) send();
-    else if (navigator.serviceWorker?.ready) navigator.serviceWorker.ready.then(send).catch(() => {});
-  }
+  // UTILS: cohesive behavior and related operations.
+  utils = {
+    // normalizeUrl: original logic preserved.
+    normalizeUrl: (song) => {
+      if (!song?.downloadPath) return "";
+      try { return new URL(song.downloadPath, window.location.origin).href; }
+      catch (e) { return song.downloadPath; }
+    },
+  };
 
-  cacheSong(song) {
-    if (!song?.downloadPath) return;
-    if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) {
-      this.state.showToast("Offline caching unavailable");
-      return;
-    }
-    if (this.isCached(song)) { this.state.showToast("Already available offline"); return; }
-    navigator.serviceWorker.controller.postMessage({ type: "CACHE_SONG", url: this.normalizeUrl(song) });
-    this.state.showToast("Caching song for offline…");
+  // Compatibility: flat method names still delegate to their original implementations.
+  init(...args) {
+    return this.controls.init(...args);
   }
-
-  removeSong(song) {
-    if (!song?.downloadPath) return;
-    const absolute = this.normalizeUrl(song);
-    this.cachedUrls.delete(absolute);
-    this.cachedUrls.delete(song.downloadPath);
-    this.deleteFromCacheDb(absolute);
-    this.deleteFromCacheDb(song.downloadPath);
-    this.badgeRows();
-    this.state.showToast("Offline copy removed");
+  cacheSong(...args) {
+    return this.controls.cacheSong(...args);
   }
-
-  deleteFromCacheDb(url) {
-    try {
-      const request = indexedDB.open("mybeats-cache", 1);
-      request.onsuccess = () => {
-        try {
-          const db = request.result;
-          if (!db.objectStoreNames.contains("songs")) { db.close(); return; }
-          const tx = db.transaction("songs", "readwrite");
-          tx.objectStore("songs").delete(url);
-          tx.oncomplete = () => db.close();
-          tx.onerror = () => db.close();
-        } catch (e) {}
-      };
-    } catch (e) {}
+  removeSong(...args) {
+    return this.controls.removeSong(...args);
   }
-
-  badgeRows() {
-    document.querySelectorAll("[data-song-id]").forEach((row) => {
-      const song = this.state.getSongById(row.dataset.songId);
-      if (!song) return;
-      const has = this.isCached(song);
-      const existing = row.querySelector(".offline-badge");
-      if (has && !existing) {
-        const badge = document.createElement("span");
-        badge.className = "offline-badge";
-        badge.title = "Available offline";
-        badge.innerHTML = Icons.general.checkBadge(12);
-        const host = row.querySelector(".time") || row;
-        host.appendChild(badge);
-      } else if (!has && existing) {
-        existing.remove();
-      }
-    });
+  deleteFromCacheDb(...args) {
+    return this.controls.deleteFromCacheDb(...args);
+  }
+  isCached(...args) {
+    return this.sync.isCached(...args);
+  }
+  queryStatus(...args) {
+    return this.sync.queryStatus(...args);
+  }
+  badgeRows(...args) {
+    return this.views.badgeRows(...args);
+  }
+  normalizeUrl(...args) {
+    return this.utils.normalizeUrl(...args);
   }
 }
 
