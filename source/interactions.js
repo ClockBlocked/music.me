@@ -2134,25 +2134,10 @@ class FavoritesPlaylistsManager {
     return window.uiManager || null;
   }
 
-  toast(options) {
-    const popups = this.popups;
-    if (!popups) return;
-    popups.toast({
-      type: options.type || "info",
-      message: options.message,
-      duration: 6000,
-      onUndo: options.onUndo,
-    });
-  }
 
   // ----------------------------------------------
   // Change notification + targeted refresh helpers
   // ----------------------------------------------
-  _notify(type, id) {
-    window.dispatchEvent(
-      new CustomEvent("mybeats:favorites-changed", { detail: { type, id: String(id) } })
-    );
-  }
 
   /**
    * Return true when `type` is a favorites-oriented page so we can do
@@ -2160,560 +2145,504 @@ class FavoritesPlaylistsManager {
    * `mybeats:favorites-changed` event and we don't touch the DOM.
    * Extend these lists if your UI uses different page names.
    */
-  _pagesShowingFavorites(type) {
-    const map = {
-      song:     ["favorites", "liked", "likedSongs", "favoriteSongs"],
-      artist:   ["favorites", "favoriteArtists"],
-      album:    ["favorites", "favoriteAlbums"],
-      playlist: ["favorites", "favoritePlaylists"],
-    };
-    return map[type] || [];
-  }
 
-  _refreshFavoritesViewIfVisible(type) {
-    const page = this.state && this.state.currentPage;
-    if (!page) return;
-    if (this._pagesShowingFavorites(type).includes(page)) {
-      this.ui?.render?.();
-    }
-  }
 
-  _refreshPlaylistsListIfVisible() {
-    const page = this.state && this.state.currentPage;
-    if (page === "playlists") this.ui?.render?.();
-  }
 
-  _refreshPlaylistIfEditing(playlistId) {
-    const page = this.state && this.state.currentPage;
-    const ui = this.ui;
-    if (!ui) return;
-    if (
-      page === "editPlaylist" &&
-      String(this.state.editingPlaylistId) === String(playlistId)
-    ) {
-      ui.render();
-    } else if (
-      page === "playlist" &&
-      String(this.state.selectedPlaylistId) === String(playlistId)
-    ) {
-      ui.render();
-    }
-  }
 
   // ----------------------------------------------
   // Songs
   // ----------------------------------------------
-  isSong(id) {
-    return this.state.favoriteSongs.some((sid) => String(sid) === String(id));
-  }
 
-  toggleSong(song) {
-    const id = String(song.id);
-    const idx = this.state.favoriteSongs.findIndex((sid) => String(sid) === id);
-    const added = idx < 0;
-
-    if (added) this.state.favoriteSongs.push(id);
-    else this.state.favoriteSongs.splice(idx, 1);
-
-    this.state.persist();
-    if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
-    this._notify("song", id);
-    this._refreshFavoritesViewIfVisible("song");
-
-    this.toast({
-      message: added
-        ? `Added "${song.title}" to favorites`
-        : `Removed "${song.title}" from favorites`,
-      onUndo: () => {
-        if (added) {
-          const i = this.state.favoriteSongs.findIndex((sid) => String(sid) === id);
-          if (i >= 0) this.state.favoriteSongs.splice(i, 1);
-        } else if (!this.isSong(id)) {
-          this.state.favoriteSongs.push(id);
-        }
-        this.state.persist();
-        if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
-        this._notify("song", id);            // ← keeps hearts in sync
-        this._refreshFavoritesViewIfVisible("song");
-      },
-    });
-  }
 
   // ----------------------------------------------
   // Artists
   // ----------------------------------------------
-  isArtist(id) {
-    return this.state.favoriteArtists.some((aid) => String(aid) === String(id));
-  }
 
-  toggleArtist(id) {
-    const sid = String(id);
-    const idx = this.state.favoriteArtists.findIndex((aid) => String(aid) === sid);
-    const artist = this.state.getArtistById(id);
-    const name = artist?.artist || "Artist";
-    const added = idx < 0;
-
-    if (added) this.state.favoriteArtists.push(sid);
-    else this.state.favoriteArtists.splice(idx, 1);
-
-    this.state.persist();
-    this._notify("artist", sid);
-    this._refreshFavoritesViewIfVisible("artist");
-
-    this.toast({
-      message: added
-        ? `Added ${name} to favorite artists`
-        : `Removed ${name} from favorite artists`,
-      onUndo: () => {
-        if (added) {
-          const i = this.state.favoriteArtists.findIndex((aid) => String(aid) === sid);
-          if (i >= 0) this.state.favoriteArtists.splice(i, 1);
-        } else if (!this.isArtist(id)) {
-          this.state.favoriteArtists.push(sid);
-        }
-        this.state.persist();
-        this._notify("artist", sid);
-        this._refreshFavoritesViewIfVisible("artist");
-      },
-    });
-  }
 
   // ----------------------------------------------
   // Albums
   // ----------------------------------------------
-  isAlbum(id) {
-    return this.state.favoriteAlbums.some((aid) => String(aid) === String(id));
-  }
 
-  toggleAlbum(id) {
-    const sid = String(id);
-    const idx = this.state.favoriteAlbums.findIndex((aid) => String(aid) === sid);
-    const album = this.state.getAlbumById(id);
-    const name = album?.album || "Album";
-    const added = idx < 0;
-
-    if (added) this.state.favoriteAlbums.push(sid);
-    else this.state.favoriteAlbums.splice(idx, 1);
-
-    this.state.persist();
-    if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
-    this._notify("album", sid);
-    this._refreshFavoritesViewIfVisible("album");
-
-    this.toast({
-      message: added
-        ? `Added ${name} to favorite albums`
-        : `Removed ${name} from favorite albums`,
-      onUndo: () => {
-        if (added) {
-          const i = this.state.favoriteAlbums.findIndex((aid) => String(aid) === sid);
-          if (i >= 0) this.state.favoriteAlbums.splice(i, 1);
-        } else if (!this.isAlbum(id)) {
-          this.state.favoriteAlbums.push(sid);
-        }
-        this.state.persist();
-        if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
-        this._notify("album", sid);
-        this._refreshFavoritesViewIfVisible("album");
-      },
-    });
-  }
 
   // ----------------------------------------------
   // Playlists — favorites
   // ----------------------------------------------
-  isPlaylist(id) {
-    return (this.state.favoritePlaylists || []).some((pid) => String(pid) === String(id));
-  }
 
-  togglePlaylist(id) {
-    const pid = String(id);
-    this.state.favoritePlaylists = this.state.favoritePlaylists || [];
-    const idx = this.state.favoritePlaylists.findIndex((x) => String(x) === pid);
-    const playlist = this.getPlaylist(pid);
-    const name = playlist?.name || "Playlist";
-    const added = idx < 0;
-
-    if (added) this.state.favoritePlaylists.push(pid);
-    else this.state.favoritePlaylists.splice(idx, 1);
-
-    this.state.persist();
-    this._notify("playlist", pid);
-    this._refreshFavoritesViewIfVisible("playlist");
-    // NOTE: playlists list page shows heart via sync; no extra render needed
-
-    this.toast({
-      message: added
-        ? `Added ${name} to favorites`
-        : `Removed ${name} from favorites`,
-      onUndo: () => {
-        if (added) {
-          const i = this.state.favoritePlaylists.findIndex((x) => String(x) === pid);
-          if (i >= 0) this.state.favoritePlaylists.splice(i, 1);
-        } else if (!this.isPlaylist(pid)) {
-          this.state.favoritePlaylists.push(pid);
-        }
-        this.state.persist();
-        this._notify("playlist", pid);
-        this._refreshFavoritesViewIfVisible("playlist");
-      },
-    });
-  }
 
   // ----------------------------------------------
   // Playlists — CRUD
   // ----------------------------------------------
-  getPlaylist(id) {
-    const sid = String(id);
-    return this.state.playlists.find((p) => String(p.id) === sid);
-  }
 
-  createPlaylist({ name, description = "", tags = [] } = {}) {
-    const playlist = {
-      id: Utils.newId("pl"),
-      name: name || "Unnamed Playlist",
-      description,
-      tags: Array.isArray(tags) ? tags : [],
-      songs: [],
-    };
-    this.state.playlists.push(playlist);
-    this.state.persist();
-    this._refreshPlaylistsListIfVisible();
-    return playlist;
-  }
 
-  renamePlaylist(id, newName) {
-    const playlist = this.getPlaylist(id);
-    if (!playlist || !newName.trim()) return false;
-    playlist.name = newName.trim();
-    this.state.persist();
-    this._refreshPlaylistIfEditing(id);
-    this._refreshPlaylistsListIfVisible();
-    return true;
-  }
 
-  updateDesc(id, description) {
-    const playlist = this.getPlaylist(id);
-    if (!playlist) return false;
-    playlist.description = description;
-    this.state.persist();
-    this._refreshPlaylistIfEditing(id);
-    return true;
-  }
 
-  updateTags(id, tags) {
-    const playlist = this.getPlaylist(id);
-    if (!playlist) return false;
-    playlist.tags = Array.isArray(tags) ? tags : [];
-    this.state.persist();
-    this._refreshPlaylistIfEditing(id);
-    return true;
-  }
 
-  deletePlaylist(id) {
-    const playlist = this.getPlaylist(id);
-    if (!playlist) return false;
 
-    const name = playlist.name;
-    this.state.playlists = this.state.playlists.filter((p) => String(p.id) !== String(id));
-    this.state.persist();
 
-    if (this.popups) {
-      this.popups.toast({ type: "success", message: `Playlist "${name}" deleted` });
-    }
-    this._refreshPlaylistsListIfVisible();
-    return true;
-  }
 
-  reorderSongs(id, newOrder) {
-    const playlist = this.getPlaylist(id);
-    if (!playlist || !Array.isArray(newOrder)) return false;
-    playlist.songs = newOrder.map((sid) => String(sid));
-    this.state.persist();
-    this._refreshPlaylistIfEditing(id);
-    return true;
-  }
-
-  removeSongFromPlaylist(playlistId, songId) {
-    const playlist = this.getPlaylist(playlistId);
-    if (!playlist) return false;
-
-    const sid = String(songId);
-    const before = [...playlist.songs];
-    const song = this.state.getSongById(sid);
-
-    playlist.songs = playlist.songs.filter((id) => String(id) !== sid);
-    this.state.persist();
-    this._refreshPlaylistIfEditing(playlistId);
-
-    if (song) {
-      this.toast({
-        message: `Removed "${song.title}" from ${playlist.name}`,
-        onUndo: () => {
-          playlist.songs = before;
-          this.state.persist();
-          this._refreshPlaylistIfEditing(playlistId);
-        },
-      });
-    }
-    return true;
-  }
-
-  addSongToPlaylist(playlistId, songId) {
-    const playlist = this.getPlaylist(playlistId);
-    const sid = String(songId);
-    if (!playlist || playlist.songs.some((id) => String(id) === sid)) return false;
-
-    const song = this.state.getSongById(sid);
-    playlist.songs.push(sid);
-    this.state.persist();
-    this._refreshPlaylistIfEditing(playlistId);
-
-    if (song) {
-      this.toast({
-        message: `Added "${song.title}" to ${playlist.name}`,
-        onUndo: () => {
-          playlist.songs = playlist.songs.filter((id) => String(id) !== sid);
-          this.state.persist();
-          this._refreshPlaylistIfEditing(playlistId);
-        },
-      });
-    }
-    return true;
-  }
 
   // ----------------------------------------------
   // Playlist UI helpers
   // ----------------------------------------------
-  openModal() {
-    const popups = this.popups;
-    if (!popups) return;
 
-    const content = document.createElement("div");
-    content.className = "popups-playlist-list";
 
-    content.innerHTML = this.state.playlists.length
-      ? this.state.playlists
-          .map(
-            (playlist) => `
-      <div class="popups-playlist-row" data-action="view" data-id="${Utils.esc(playlist.id)}">
-        <div class="popups-playlist-cover">${this.coverPreview(playlist, 40)}</div>
-        <div class="popups-playlist-info">
-          <p class="popups-playlist-name">${Utils.esc(playlist.name)}</p>
-          <p class="popups-playlist-meta">${playlist.songs.length} songs</p>
-        </div>
-        <div class="popups-playlist-actions">
-          <button class="popups-icon-btn" data-action="edit" data-id="${Utils.esc(playlist.id)}" title="Edit">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
-          <button class="popups-icon-btn popups-danger" data-action="delete" data-id="${Utils.esc(playlist.id)}" title="Delete">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </button>
-        </div>
-      </div>
-    `
-          )
-          .join("")
-      : `<p class="popups-empty">No playlists yet.</p>`;
 
-    const modal = popups.modal({
-      title: "Your Playlists",
-      size: "md",
-      content,
-      closable: true,
-      actions: [{ label: "Create New Playlist", action: "create", type: "primary" }],
-      onAction: (action) => {
-        if (action === "create") this.createNewPlaylist();
-      },
-    });
 
-    content.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-action]");
-      if (!btn) return;
-      e.stopPropagation();
 
-      const id = btn.dataset.id;
-      const action = btn.dataset.action;
 
-      if (action === "view") {
-        modal.hide();
-        this.ui?.navigate?.("playlists");
-        this.state.selectedPlaylistName = this.getPlaylist(id)?.name || null;
-        this.ui?.render?.();
-      } else if (action === "edit") {
-        modal.hide();
-        this.editPlaylist(id);
-      } else if (action === "delete") {
-        modal.hide();
-        this.confirmDelete(id);
+  // FAVORITES: related responsibilities.
+  favorites = {
+    // isSong
+    isSong: (id) => {
+      return this.state.favoriteSongs.some((sid) => String(sid) === String(id));
+    },
+
+    // toggleSong
+    toggleSong: (song) => {
+      const id = String(song.id);
+      const idx = this.state.favoriteSongs.findIndex((sid) => String(sid) === id);
+      const added = idx < 0;
+
+      if (added) this.state.favoriteSongs.push(id);
+      else this.state.favoriteSongs.splice(idx, 1);
+
+      this.state.persist();
+      if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
+      this._notify("song", id);
+      this._refreshFavoritesViewIfVisible("song");
+
+      this.toast({
+        message: added
+          ? `Added "${song.title}" to favorites`
+          : `Removed "${song.title}" from favorites`,
+        onUndo: () => {
+          if (added) {
+            const i = this.state.favoriteSongs.findIndex((sid) => String(sid) === id);
+            if (i >= 0) this.state.favoriteSongs.splice(i, 1);
+          } else if (!this.isSong(id)) {
+            this.state.favoriteSongs.push(id);
+          }
+          this.state.persist();
+          if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
+          this._notify("song", id);            // ← keeps hearts in sync
+          this._refreshFavoritesViewIfVisible("song");
+        },
+      });
+    },
+
+    // isArtist
+    isArtist: (id) => {
+      return this.state.favoriteArtists.some((aid) => String(aid) === String(id));
+    },
+
+    // toggleArtist
+    toggleArtist: (id) => {
+      const sid = String(id);
+      const idx = this.state.favoriteArtists.findIndex((aid) => String(aid) === sid);
+      const artist = this.state.getArtistById(id);
+      const name = artist?.artist || "Artist";
+      const added = idx < 0;
+
+      if (added) this.state.favoriteArtists.push(sid);
+      else this.state.favoriteArtists.splice(idx, 1);
+
+      this.state.persist();
+      this._notify("artist", sid);
+      this._refreshFavoritesViewIfVisible("artist");
+
+      this.toast({
+        message: added
+          ? `Added ${name} to favorite artists`
+          : `Removed ${name} from favorite artists`,
+        onUndo: () => {
+          if (added) {
+            const i = this.state.favoriteArtists.findIndex((aid) => String(aid) === sid);
+            if (i >= 0) this.state.favoriteArtists.splice(i, 1);
+          } else if (!this.isArtist(id)) {
+            this.state.favoriteArtists.push(sid);
+          }
+          this.state.persist();
+          this._notify("artist", sid);
+          this._refreshFavoritesViewIfVisible("artist");
+        },
+      });
+    },
+
+    // isAlbum
+    isAlbum: (id) => {
+      return this.state.favoriteAlbums.some((aid) => String(aid) === String(id));
+    },
+
+    // toggleAlbum
+    toggleAlbum: (id) => {
+      const sid = String(id);
+      const idx = this.state.favoriteAlbums.findIndex((aid) => String(aid) === sid);
+      const album = this.state.getAlbumById(id);
+      const name = album?.album || "Album";
+      const added = idx < 0;
+
+      if (added) this.state.favoriteAlbums.push(sid);
+      else this.state.favoriteAlbums.splice(idx, 1);
+
+      this.state.persist();
+      if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
+      this._notify("album", sid);
+      this._refreshFavoritesViewIfVisible("album");
+
+      this.toast({
+        message: added
+          ? `Added ${name} to favorite albums`
+          : `Removed ${name} from favorite albums`,
+        onUndo: () => {
+          if (added) {
+            const i = this.state.favoriteAlbums.findIndex((aid) => String(aid) === sid);
+            if (i >= 0) this.state.favoriteAlbums.splice(i, 1);
+          } else if (!this.isAlbum(id)) {
+            this.state.favoriteAlbums.push(sid);
+          }
+          this.state.persist();
+          if (this.state.isDrawerOpen) this.ui?.updateFullPlayer?.();
+          this._notify("album", sid);
+          this._refreshFavoritesViewIfVisible("album");
+        },
+      });
+    },
+
+    // isPlaylist
+    isPlaylist: (id) => {
+      return (this.state.favoritePlaylists || []).some((pid) => String(pid) === String(id));
+    },
+
+    // togglePlaylist
+    togglePlaylist: (id) => {
+      const pid = String(id);
+      this.state.favoritePlaylists = this.state.favoritePlaylists || [];
+      const idx = this.state.favoritePlaylists.findIndex((x) => String(x) === pid);
+      const playlist = this.getPlaylist(pid);
+      const name = playlist?.name || "Playlist";
+      const added = idx < 0;
+
+      if (added) this.state.favoritePlaylists.push(pid);
+      else this.state.favoritePlaylists.splice(idx, 1);
+
+      this.state.persist();
+      this._notify("playlist", pid);
+      this._refreshFavoritesViewIfVisible("playlist");
+      // NOTE: playlists list page shows heart via sync; no extra render needed
+
+      this.toast({
+        message: added
+          ? `Added ${name} to favorites`
+          : `Removed ${name} from favorites`,
+        onUndo: () => {
+          if (added) {
+            const i = this.state.favoritePlaylists.findIndex((x) => String(x) === pid);
+            if (i >= 0) this.state.favoritePlaylists.splice(i, 1);
+          } else if (!this.isPlaylist(pid)) {
+            this.state.favoritePlaylists.push(pid);
+          }
+          this.state.persist();
+          this._notify("playlist", pid);
+          this._refreshFavoritesViewIfVisible("playlist");
+        },
+      });
+    },
+  };
+
+  // PLAYLISTS: related responsibilities.
+  playlists = {
+    // getPlaylist
+    getPlaylist: (id) => {
+      const sid = String(id);
+      return this.state.playlists.find((p) => String(p.id) === sid);
+    },
+
+    // createPlaylist
+    createPlaylist: ({ name, description = "", tags = [] } = {}) => {
+      const playlist = {
+        id: Utils.newId("pl"),
+        name: name || "Unnamed Playlist",
+        description,
+        tags: Array.isArray(tags) ? tags : [],
+        songs: [],
+      };
+      this.state.playlists.push(playlist);
+      this.state.persist();
+      this._refreshPlaylistsListIfVisible();
+      return playlist;
+    },
+
+    // renamePlaylist
+    renamePlaylist: (id, newName) => {
+      const playlist = this.getPlaylist(id);
+      if (!playlist || !newName.trim()) return false;
+      playlist.name = newName.trim();
+      this.state.persist();
+      this._refreshPlaylistIfEditing(id);
+      this._refreshPlaylistsListIfVisible();
+      return true;
+    },
+
+    // updateDesc
+    updateDesc: (id, description) => {
+      const playlist = this.getPlaylist(id);
+      if (!playlist) return false;
+      playlist.description = description;
+      this.state.persist();
+      this._refreshPlaylistIfEditing(id);
+      return true;
+    },
+
+    // updateTags
+    updateTags: (id, tags) => {
+      const playlist = this.getPlaylist(id);
+      if (!playlist) return false;
+      playlist.tags = Array.isArray(tags) ? tags : [];
+      this.state.persist();
+      this._refreshPlaylistIfEditing(id);
+      return true;
+    },
+
+    // deletePlaylist
+    deletePlaylist: (id) => {
+      const playlist = this.getPlaylist(id);
+      if (!playlist) return false;
+
+      const name = playlist.name;
+      this.state.playlists = this.state.playlists.filter((p) => String(p.id) !== String(id));
+      this.state.persist();
+
+      if (this.popups) {
+        this.popups.toast({ type: "success", message: `Playlist "${name}" deleted` });
       }
-    });
-  }
+      this._refreshPlaylistsListIfVisible();
+      return true;
+    },
 
-  coverPreview(playlist, size = 40) {
-    const state = this.state;
-    const songs = playlist.songs
-      .map((sid) => state.getSongById(sid))
-      .filter(Boolean)
-      .slice(0, 4);
+    // reorderSongs
+    reorderSongs: (id, newOrder) => {
+      const playlist = this.getPlaylist(id);
+      if (!playlist || !Array.isArray(newOrder)) return false;
+      playlist.songs = newOrder.map((sid) => String(sid));
+      this.state.persist();
+      this._refreshPlaylistIfEditing(id);
+      return true;
+    },
 
-    if (!songs.length) {
-      return `<div class="popups-cover-empty" style="width:${size}px;height:${size}px">${this.playlistIcon(Math.round(size * 0.5))}</div>`;
-    }
-    if (songs.length === 1) {
-      return `<img src="${PopupsManager.escapeAttr(songs[0].coverUrl || "")}" width="${size}" height="${size}" class="popups-cover-img" alt="">`;
-    }
+    // removeSongFromPlaylist
+    removeSongFromPlaylist: (playlistId, songId) => {
+      const playlist = this.getPlaylist(playlistId);
+      if (!playlist) return false;
 
-    return `
-      <div class="popups-cover-mosaic" style="width:${size}px;height:${size}px">
-        ${Array.from({ length: 4 })
-          .map((_, i) =>
-            songs[i]
-              ? `<img src="${PopupsManager.escapeAttr(songs[i].coverUrl || "")}" class="popups-cover-quarter" alt="">`
-              : `<div class="popups-cover-quarter popups-cover-quarter-empty"></div>`
+      const sid = String(songId);
+      const before = [...playlist.songs];
+      const song = this.state.getSongById(sid);
+
+      playlist.songs = playlist.songs.filter((id) => String(id) !== sid);
+      this.state.persist();
+      this._refreshPlaylistIfEditing(playlistId);
+
+      if (song) {
+        this.toast({
+          message: `Removed "${song.title}" from ${playlist.name}`,
+          onUndo: () => {
+            playlist.songs = before;
+            this.state.persist();
+            this._refreshPlaylistIfEditing(playlistId);
+          },
+        });
+      }
+      return true;
+    },
+
+    // addSongToPlaylist
+    addSongToPlaylist: (playlistId, songId) => {
+      const playlist = this.getPlaylist(playlistId);
+      const sid = String(songId);
+      if (!playlist || playlist.songs.some((id) => String(id) === sid)) return false;
+
+      const song = this.state.getSongById(sid);
+      playlist.songs.push(sid);
+      this.state.persist();
+      this._refreshPlaylistIfEditing(playlistId);
+
+      if (song) {
+        this.toast({
+          message: `Added "${song.title}" to ${playlist.name}`,
+          onUndo: () => {
+            playlist.songs = playlist.songs.filter((id) => String(id) !== sid);
+            this.state.persist();
+            this._refreshPlaylistIfEditing(playlistId);
+          },
+        });
+      }
+      return true;
+    },
+
+    // createNewPlaylist
+    createNewPlaylist: () => {
+      const popups = this.popups;
+      if (!popups) return;
+
+      const wrap = document.createElement("div");
+      wrap.className = "popups-form";
+      wrap.innerHTML = `
+        <div class="popups-field">
+          <label for="new-pl-name">Playlist name</label>
+          <input type="text" id="new-pl-name" class="popups-input" placeholder="e.g. Late Night Drive" autocomplete="off" maxlength="80">
+        </div>
+        <div class="popups-field">
+          <label for="new-pl-desc">Description <span>(optional)</span></label>
+          <textarea id="new-pl-desc" class="popups-textarea" rows="2" placeholder="What's this playlist about?" maxlength="240"></textarea>
+        </div>
+        <div class="popups-field">
+          <label>Tags <span>(optional, press Enter)</span></label>
+          <div class="popups-tag-input-wrap"><input type="text" id="new-pl-tags" class="popups-input" placeholder="e.g. Chill, Workout, Focus" maxlength="20"></div>
+          <div class="popups-tag-list" id="new-pl-tag-list"></div>
+        </div>
+      `;
+
+      const tagInput = wrap.querySelector("#new-pl-tags");
+      const tagList = wrap.querySelector("#new-pl-tag-list");
+      const tags = [];
+
+      const renderTags = () => {
+        tagList.innerHTML = tags
+          .map(
+            (t) => `
+          <span class="popups-tag-chip" data-tag="${Utils.esc(t)}">
+            ${Utils.esc(t)}
+            <button type="button" class="popups-tag-remove" data-tag="${Utils.esc(t)}">×</button>
+          </span>
+        `
           )
-          .join("")}
-      </div>
-    `;
-  }
+          .join("");
+      };
 
-  playlistIcon(size = 24) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l10 9-10 9-10-9 10-9z"/></svg>`;
-  }
+      tagInput.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
 
-  confirmDelete(id) {
-    const playlist = this.getPlaylist(id);
-    if (!playlist) return;
+        const raw = tagInput.value.trim();
+        if (!raw) return;
 
-    this.popups.dialog({
-      title: "Delete Playlist?",
-      message: `Are you sure you want to delete "${playlist.name}"? This cannot be undone.`,
-      dangerous: true,
-      confirmLabel: "Delete",
-      cancelLabel: "Cancel",
-      onConfirm: () => {
-        this.deletePlaylist(id);
-        if (this.state.selectedPlaylistName === playlist.name) {
-          this.state.selectedPlaylistName = null;
-          this.state.selectedPlaylistId = null;
-        }
-      },
-    });
-  }
+        const vals = raw.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+        vals.forEach((value) => {
+          if (!tags.includes(value) && tags.length < 8) tags.push(value);
+        });
 
-  createNewPlaylist() {
-    const popups = this.popups;
-    if (!popups) return;
+        tagInput.value = "";
+        renderTags();
+      });
 
-    const wrap = document.createElement("div");
-    wrap.className = "popups-form";
-    wrap.innerHTML = `
-      <div class="popups-field">
-        <label for="new-pl-name">Playlist name</label>
-        <input type="text" id="new-pl-name" class="popups-input" placeholder="e.g. Late Night Drive" autocomplete="off" maxlength="80">
-      </div>
-      <div class="popups-field">
-        <label for="new-pl-desc">Description <span>(optional)</span></label>
-        <textarea id="new-pl-desc" class="popups-textarea" rows="2" placeholder="What's this playlist about?" maxlength="240"></textarea>
-      </div>
-      <div class="popups-field">
-        <label>Tags <span>(optional, press Enter)</span></label>
-        <div class="popups-tag-input-wrap"><input type="text" id="new-pl-tags" class="popups-input" placeholder="e.g. Chill, Workout, Focus" maxlength="20"></div>
-        <div class="popups-tag-list" id="new-pl-tag-list"></div>
-      </div>
-    `;
+      tagList.addEventListener("click", (e) => {
+        const btn = e.target.closest(".popups-tag-remove");
+        if (!btn) return;
 
-    const tagInput = wrap.querySelector("#new-pl-tags");
-    const tagList = wrap.querySelector("#new-pl-tag-list");
-    const tags = [];
+        const tag = btn.dataset.tag;
+        const i = tags.indexOf(tag);
+        if (i >= 0) tags.splice(i, 1);
+        renderTags();
+      });
 
-    const renderTags = () => {
-      tagList.innerHTML = tags
+      const nameInput = wrap.querySelector("#new-pl-name");
+
+      const modal = popups.modal({
+        title: "Create Playlist",
+        size: "sm",
+        content: wrap,
+        closable: true,
+        actions: [
+          { label: "Cancel", action: "cancel", type: "secondary" },
+          { label: "Create", action: "create", type: "primary" },
+        ],
+        onAction: (action, _item, popup) => {
+          if (action !== "create") return;
+
+          const name = nameInput.value.trim();
+          if (!name) {
+            popups.toast({ type: "warning", message: "Please enter a playlist name" });
+            return;
+          }
+
+          const description = wrap.querySelector("#new-pl-desc").value.trim();
+          this.createPlaylist({ name, description, tags: [...tags] });
+          popups.toast({ type: "success", message: `Playlist "${name}" created` });
+          popup.hide();
+        },
+      });
+
+      setTimeout(() => nameInput.focus(), 50);
+    },
+
+    // editPlaylist
+    editPlaylist: (id) => {
+      if (!this.ui) return;
+      this.state.editingPlaylistId = id;
+      this.state.selectedPlaylistName = this.getPlaylist(id)?.name || null;
+      this.ui.navigate("editPlaylist");
+      try { history.pushState(null, "", `/playlist/${id}/edit`); } catch { /* noop */ }
+    },
+
+    // addToPlaylistModal
+    addToPlaylistModal: (song) => {
+      const popups = this.popups;
+      if (!popups) return;
+
+      if (!this.state.playlists.length) {
+        const modal = popups.modal({
+          title: "Add to Playlist",
+          size: "sm",
+          content: `<p class="popups-empty">You don't have any playlists yet.</p>`,
+          actions: [{ label: "Create Playlist", action: "create", type: "primary" }],
+          onAction: (action, _item, popup) => {
+            if (action === "create") {
+              popup.hide();
+              this.createNewPlaylist();
+            }
+          },
+        });
+        return;
+      }
+
+      const content = document.createElement("div");
+      content.className = "popups-add-to-playlist";
+
+      const songHeader = song
+        ? `
+        <div class="popups-song-context">
+          <img src="${PopupsManager.escapeAttr(song.coverUrl || Config.DEFAULT_COVER || "")}" class="popups-song-context-thumb" alt="">
+          <div class="popups-song-context-info">
+            <p class="popups-song-context-title">${Utils.esc(song.title)}</p>
+            <p class="popups-song-context-sub">${Utils.esc(song.artist || "")}</p>
+          </div>
+        </div>
+      `
+        : "";
+
+      const list = this.state.playlists
         .map(
-          (t) => `
-        <span class="popups-tag-chip" data-tag="${Utils.esc(t)}">
-          ${Utils.esc(t)}
-          <button type="button" class="popups-tag-remove" data-tag="${Utils.esc(t)}">×</button>
-        </span>
+          (playlist) => `
+        <button class="popups-playlist-row" data-action="add" data-id="${Utils.esc(playlist.id)}">
+          <div class="popups-playlist-cover">${this.coverPreview(playlist, 44)}</div>
+          <div class="popups-playlist-info">
+            <p class="popups-playlist-name">${Utils.esc(playlist.name)}</p>
+            <p class="popups-playlist-meta">${playlist.songs.length} songs</p>
+          </div>
+          ${playlist.songs.some((sid) => String(sid) === String(song?.id)) ? `<span class="popups-in-list-badge">In playlist</span>` : ""}
+        </button>
       `
         )
         .join("");
-    };
 
-    tagInput.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter") return;
-      e.preventDefault();
+      content.innerHTML = songHeader + `<div class="popups-playlist-list">${list}</div>`;
 
-      const raw = tagInput.value.trim();
-      if (!raw) return;
-
-      const vals = raw.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
-      vals.forEach((value) => {
-        if (!tags.includes(value) && tags.length < 8) tags.push(value);
-      });
-
-      tagInput.value = "";
-      renderTags();
-    });
-
-    tagList.addEventListener("click", (e) => {
-      const btn = e.target.closest(".popups-tag-remove");
-      if (!btn) return;
-
-      const tag = btn.dataset.tag;
-      const i = tags.indexOf(tag);
-      if (i >= 0) tags.splice(i, 1);
-      renderTags();
-    });
-
-    const nameInput = wrap.querySelector("#new-pl-name");
-
-    const modal = popups.modal({
-      title: "Create Playlist",
-      size: "sm",
-      content: wrap,
-      closable: true,
-      actions: [
-        { label: "Cancel", action: "cancel", type: "secondary" },
-        { label: "Create", action: "create", type: "primary" },
-      ],
-      onAction: (action, _item, popup) => {
-        if (action !== "create") return;
-
-        const name = nameInput.value.trim();
-        if (!name) {
-          popups.toast({ type: "warning", message: "Please enter a playlist name" });
-          return;
-        }
-
-        const description = wrap.querySelector("#new-pl-desc").value.trim();
-        this.createPlaylist({ name, description, tags: [...tags] });
-        popups.toast({ type: "success", message: `Playlist "${name}" created` });
-        popup.hide();
-      },
-    });
-
-    setTimeout(() => nameInput.focus(), 50);
-  }
-
-  editPlaylist(id) {
-    if (!this.ui) return;
-    this.state.editingPlaylistId = id;
-    this.state.selectedPlaylistName = this.getPlaylist(id)?.name || null;
-    this.ui.navigate("editPlaylist");
-    try { history.pushState(null, "", `/playlist/${id}/edit`); } catch { /* noop */ }
-  }
-
-  addToPlaylistModal(song) {
-    const popups = this.popups;
-    if (!popups) return;
-
-    if (!this.state.playlists.length) {
       const modal = popups.modal({
-        title: "Add to Playlist",
+        title: song ? `Add to Playlist` : "Select Playlist",
         size: "sm",
-        content: `<p class="popups-empty">You don't have any playlists yet.</p>`,
-        actions: [{ label: "Create Playlist", action: "create", type: "primary" }],
+        content,
+        closable: true,
+        actions: [{ label: "Create New", action: "create", type: "secondary" }],
         onAction: (action, _item, popup) => {
           if (action === "create") {
             popup.hide();
@@ -2721,75 +2650,312 @@ class FavoritesPlaylistsManager {
           }
         },
       });
-      return;
-    }
 
-    const content = document.createElement("div");
-    content.className = "popups-add-to-playlist";
+      content.addEventListener("click", (e) => {
+        const btn = e.target.closest('[data-action="add"]');
+        if (!btn) return;
+        e.stopPropagation();
 
-    const songHeader = song
-      ? `
-      <div class="popups-song-context">
-        <img src="${PopupsManager.escapeAttr(song.coverUrl || Config.DEFAULT_COVER || "")}" class="popups-song-context-thumb" alt="">
-        <div class="popups-song-context-info">
-          <p class="popups-song-context-title">${Utils.esc(song.title)}</p>
-          <p class="popups-song-context-sub">${Utils.esc(song.artist || "")}</p>
-        </div>
-      </div>
-    `
-      : "";
+        const plId = btn.dataset.id;
+        const playlist = this.getPlaylist(plId);
+        if (!playlist || !song) return;
 
-    const list = this.state.playlists
-      .map(
-        (playlist) => `
-      <button class="popups-playlist-row" data-action="add" data-id="${Utils.esc(playlist.id)}">
-        <div class="popups-playlist-cover">${this.coverPreview(playlist, 44)}</div>
-        <div class="popups-playlist-info">
-          <p class="popups-playlist-name">${Utils.esc(playlist.name)}</p>
-          <p class="popups-playlist-meta">${playlist.songs.length} songs</p>
-        </div>
-        ${playlist.songs.some((sid) => String(sid) === String(song?.id)) ? `<span class="popups-in-list-badge">In playlist</span>` : ""}
-      </button>
-    `
-      )
-      .join("");
-
-    content.innerHTML = songHeader + `<div class="popups-playlist-list">${list}</div>`;
-
-    const modal = popups.modal({
-      title: song ? `Add to Playlist` : "Select Playlist",
-      size: "sm",
-      content,
-      closable: true,
-      actions: [{ label: "Create New", action: "create", type: "secondary" }],
-      onAction: (action, _item, popup) => {
-        if (action === "create") {
-          popup.hide();
-          this.createNewPlaylist();
+        if (playlist.songs.some((sid) => String(sid) === String(song.id))) {
+          popups.toast({
+            type: "warning",
+            message: `"${song.title}" is already in ${playlist.name}`,
+          });
+          return;
         }
-      },
-    });
 
-    content.addEventListener("click", (e) => {
-      const btn = e.target.closest('[data-action="add"]');
-      if (!btn) return;
-      e.stopPropagation();
+        this.addSongToPlaylist(plId, song.id);
+        modal.hide();
+      });
+    },
+  };
 
-      const plId = btn.dataset.id;
-      const playlist = this.getPlaylist(plId);
-      if (!playlist || !song) return;
+  // VIEWS: related responsibilities.
+  views = {
+    // openModal
+    openModal: () => {
+      const popups = this.popups;
+      if (!popups) return;
 
-      if (playlist.songs.some((sid) => String(sid) === String(song.id))) {
-        popups.toast({
-          type: "warning",
-          message: `"${song.title}" is already in ${playlist.name}`,
-        });
-        return;
+      const content = document.createElement("div");
+      content.className = "popups-playlist-list";
+
+      content.innerHTML = this.state.playlists.length
+        ? this.state.playlists
+            .map(
+              (playlist) => `
+        <div class="popups-playlist-row" data-action="view" data-id="${Utils.esc(playlist.id)}">
+          <div class="popups-playlist-cover">${this.coverPreview(playlist, 40)}</div>
+          <div class="popups-playlist-info">
+            <p class="popups-playlist-name">${Utils.esc(playlist.name)}</p>
+            <p class="popups-playlist-meta">${playlist.songs.length} songs</p>
+          </div>
+          <div class="popups-playlist-actions">
+            <button class="popups-icon-btn" data-action="edit" data-id="${Utils.esc(playlist.id)}" title="Edit">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button class="popups-icon-btn popups-danger" data-action="delete" data-id="${Utils.esc(playlist.id)}" title="Delete">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </div>
+      `
+            )
+            .join("")
+        : `<p class="popups-empty">No playlists yet.</p>`;
+
+      const modal = popups.modal({
+        title: "Your Playlists",
+        size: "md",
+        content,
+        closable: true,
+        actions: [{ label: "Create New Playlist", action: "create", type: "primary" }],
+        onAction: (action) => {
+          if (action === "create") this.createNewPlaylist();
+        },
+      });
+
+      content.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        e.stopPropagation();
+
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+
+        if (action === "view") {
+          modal.hide();
+          this.ui?.navigate?.("playlists");
+          this.state.selectedPlaylistName = this.getPlaylist(id)?.name || null;
+          this.ui?.render?.();
+        } else if (action === "edit") {
+          modal.hide();
+          this.editPlaylist(id);
+        } else if (action === "delete") {
+          modal.hide();
+          this.confirmDelete(id);
+        }
+      });
+    },
+
+    // coverPreview
+    coverPreview: (playlist, size = 40) => {
+      const state = this.state;
+      const songs = playlist.songs
+        .map((sid) => state.getSongById(sid))
+        .filter(Boolean)
+        .slice(0, 4);
+
+      if (!songs.length) {
+        return `<div class="popups-cover-empty" style="width:${size}px;height:${size}px">${this.playlistIcon(Math.round(size * 0.5))}</div>`;
+      }
+      if (songs.length === 1) {
+        return `<img src="${PopupsManager.escapeAttr(songs[0].coverUrl || "")}" width="${size}" height="${size}" class="popups-cover-img" alt="">`;
       }
 
-      this.addSongToPlaylist(plId, song.id);
-      modal.hide();
-    });
+      return `
+        <div class="popups-cover-mosaic" style="width:${size}px;height:${size}px">
+          ${Array.from({ length: 4 })
+            .map((_, i) =>
+              songs[i]
+                ? `<img src="${PopupsManager.escapeAttr(songs[i].coverUrl || "")}" class="popups-cover-quarter" alt="">`
+                : `<div class="popups-cover-quarter popups-cover-quarter-empty"></div>`
+            )
+            .join("")}
+        </div>
+      `;
+    },
+
+    // playlistIcon
+    playlistIcon: (size = 24) => {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l10 9-10 9-10-9 10-9z"/></svg>`;
+    },
+
+    // confirmDelete
+    confirmDelete: (id) => {
+      const playlist = this.getPlaylist(id);
+      if (!playlist) return;
+
+      this.popups.dialog({
+        title: "Delete Playlist?",
+        message: `Are you sure you want to delete "${playlist.name}"? This cannot be undone.`,
+        dangerous: true,
+        confirmLabel: "Delete",
+        cancelLabel: "Cancel",
+        onConfirm: () => {
+          this.deletePlaylist(id);
+          if (this.state.selectedPlaylistName === playlist.name) {
+            this.state.selectedPlaylistName = null;
+            this.state.selectedPlaylistId = null;
+          }
+        },
+      });
+    },
+  };
+
+  // SYNC: related responsibilities.
+  sync = {
+    // _notify
+    _notify: (type, id) => {
+      window.dispatchEvent(
+        new CustomEvent("mybeats:favorites-changed", { detail: { type, id: String(id) } })
+      );
+    },
+
+    // _pagesShowingFavorites
+    _pagesShowingFavorites: (type) => {
+      const map = {
+        song:     ["favorites", "liked", "likedSongs", "favoriteSongs"],
+        artist:   ["favorites", "favoriteArtists"],
+        album:    ["favorites", "favoriteAlbums"],
+        playlist: ["favorites", "favoritePlaylists"],
+      };
+      return map[type] || [];
+    },
+
+    // _refreshFavoritesViewIfVisible
+    _refreshFavoritesViewIfVisible: (type) => {
+      const page = this.state && this.state.currentPage;
+      if (!page) return;
+      if (this._pagesShowingFavorites(type).includes(page)) {
+        this.ui?.render?.();
+      }
+    },
+
+    // _refreshPlaylistsListIfVisible
+    _refreshPlaylistsListIfVisible: () => {
+      const page = this.state && this.state.currentPage;
+      if (page === "playlists") this.ui?.render?.();
+    },
+
+    // _refreshPlaylistIfEditing
+    _refreshPlaylistIfEditing: (playlistId) => {
+      const page = this.state && this.state.currentPage;
+      const ui = this.ui;
+      if (!ui) return;
+      if (
+        page === "editPlaylist" &&
+        String(this.state.editingPlaylistId) === String(playlistId)
+      ) {
+        ui.render();
+      } else if (
+        page === "playlist" &&
+        String(this.state.selectedPlaylistId) === String(playlistId)
+      ) {
+        ui.render();
+      }
+    },
+  };
+
+  // UTILS: related responsibilities.
+  utils = {
+    // toast
+    toast: (options) => {
+      const popups = this.popups;
+      if (!popups) return;
+      popups.toast({
+        type: options.type || "info",
+        message: options.message,
+        duration: 6000,
+        onUndo: options.onUndo,
+      });
+    },
+  };
+
+  // Retain existing public calls until all consumers migrate.
+  isSong(...args) {
+    return this.favorites.isSong(...args);
+  }
+  toggleSong(...args) {
+    return this.favorites.toggleSong(...args);
+  }
+  isArtist(...args) {
+    return this.favorites.isArtist(...args);
+  }
+  toggleArtist(...args) {
+    return this.favorites.toggleArtist(...args);
+  }
+  isAlbum(...args) {
+    return this.favorites.isAlbum(...args);
+  }
+  toggleAlbum(...args) {
+    return this.favorites.toggleAlbum(...args);
+  }
+  isPlaylist(...args) {
+    return this.favorites.isPlaylist(...args);
+  }
+  togglePlaylist(...args) {
+    return this.favorites.togglePlaylist(...args);
+  }
+  getPlaylist(...args) {
+    return this.playlists.getPlaylist(...args);
+  }
+  createPlaylist(...args) {
+    return this.playlists.createPlaylist(...args);
+  }
+  renamePlaylist(...args) {
+    return this.playlists.renamePlaylist(...args);
+  }
+  updateDesc(...args) {
+    return this.playlists.updateDesc(...args);
+  }
+  updateTags(...args) {
+    return this.playlists.updateTags(...args);
+  }
+  deletePlaylist(...args) {
+    return this.playlists.deletePlaylist(...args);
+  }
+  reorderSongs(...args) {
+    return this.playlists.reorderSongs(...args);
+  }
+  removeSongFromPlaylist(...args) {
+    return this.playlists.removeSongFromPlaylist(...args);
+  }
+  addSongToPlaylist(...args) {
+    return this.playlists.addSongToPlaylist(...args);
+  }
+  createNewPlaylist(...args) {
+    return this.playlists.createNewPlaylist(...args);
+  }
+  editPlaylist(...args) {
+    return this.playlists.editPlaylist(...args);
+  }
+  addToPlaylistModal(...args) {
+    return this.playlists.addToPlaylistModal(...args);
+  }
+  openModal(...args) {
+    return this.views.openModal(...args);
+  }
+  coverPreview(...args) {
+    return this.views.coverPreview(...args);
+  }
+  playlistIcon(...args) {
+    return this.views.playlistIcon(...args);
+  }
+  confirmDelete(...args) {
+    return this.views.confirmDelete(...args);
+  }
+  _notify(...args) {
+    return this.sync._notify(...args);
+  }
+  _pagesShowingFavorites(...args) {
+    return this.sync._pagesShowingFavorites(...args);
+  }
+  _refreshFavoritesViewIfVisible(...args) {
+    return this.sync._refreshFavoritesViewIfVisible(...args);
+  }
+  _refreshPlaylistsListIfVisible(...args) {
+    return this.sync._refreshPlaylistsListIfVisible(...args);
+  }
+  _refreshPlaylistIfEditing(...args) {
+    return this.sync._refreshPlaylistIfEditing(...args);
+  }
+  toast(...args) {
+    return this.utils.toast(...args);
   }
 }
 
