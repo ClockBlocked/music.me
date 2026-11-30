@@ -683,190 +683,235 @@ class PersistenceManager {
     this.bind();
   }
 
-  restore() {
-    if (this.hasRestored) return;
-    this.hasRestored = true;
 
-    try {
-      const vol = localStorage.getItem(PersistenceManager.STORAGE_KEYS.VOLUME);
-      if (vol !== null) {
-        this.state.volume = parseFloat(vol);
-        this.audioPlayer.setVolume(this.state.volume);
-      }
 
-      const muted = localStorage.getItem(PersistenceManager.STORAGE_KEYS.MUTED);
-      if (muted !== null) {
-        this.state.isMuted = muted === "true";
-        if (this.state.isMuted) this.audioPlayer.audio.volume = 0;
-        else this.audioPlayer.audio.volume = this.state.volume;
-      }
 
-      const rate = localStorage.getItem(PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE);
-      if (rate !== null) {
-        this.state.playbackRate = parseFloat(rate);
-        this.audioPlayer.audio.playbackRate = this.state.playbackRate;
-      }
 
-      const repeat = localStorage.getItem(PersistenceManager.STORAGE_KEYS.REPEAT_MODE);
-      if (repeat !== null) this.state.repeatMode = repeat;
 
-      const shuffled = localStorage.getItem(PersistenceManager.STORAGE_KEYS.SHUFFLED);
-      if (shuffled !== null) this.state.isShuffled = shuffled === "true";
 
-      const savedQueue = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE);
-      const savedIdx = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE_INDEX);
-      const lastSong = localStorage.getItem(PersistenceManager.STORAGE_KEYS.LAST_SONG);
+  // LIFECYCLE: organized original implementations.
+  lifecycle = {
+    // restore
+    restore: () => {
+      if (this.hasRestored) return;
+      this.hasRestored = true;
 
-      if (savedQueue && savedIdx !== null && lastSong) {
-        const queue = JSON.parse(savedQueue);
-        const song = JSON.parse(lastSong);
-        const idx = parseInt(savedIdx, 10);
-
-        if (queue.length && idx >= 0 && idx < queue.length && song.id == queue[idx]?.id) {
-          this.state.queue = queue;
-          this.state.queueIndex = idx;
-          this.state.currentSong = song;
-
-          const savedTime = parseFloat(
-            localStorage.getItem(PersistenceManager.STORAGE_KEYS.CURRENT_TIME) || "0"
-          );
-          const wasPlaying =
-            localStorage.getItem(PersistenceManager.STORAGE_KEYS.IS_PLAYING) === "true";
-
-          this.audioPlayer.restorePlaybackState(song, queue, savedTime, wasPlaying);
-        }
-      }
-
-      const recent = localStorage.getItem(PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED);
-      if (recent) {
-        try {
-          this.state.recentlyPlayed = JSON.parse(recent);
-        } catch (e) {}
-      }
-
-      if (window.uiManager) {
-        if (this.state.isDrawerOpen) window.uiManager.updateFullPlayer();
-        window.uiManager.updateMiniPlayer();
-      }
-    } catch (e) {
-      console.warn("[Persistence] Restore error:", e);
-    }
-  }
-
-  bind() {
-    const audio = this.audioPlayer.audio;
-
-    audio.addEventListener("play", () => this.save());
-    audio.addEventListener("pause", () => this.save());
-
-    audio.addEventListener("timeupdate", () => {
-      const now = Date.now();
-      if (now - this.lastSavedTime > 2000) {
-        this.lastSavedTime = now;
-        this.saveTime();
-      }
-    });
-
-    window.addEventListener("beforeunload", () => this.save(true));
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") this.save(true);
-    });
-
-    this.wrap("playSong", () => this.save());
-    this.wrap("skipForward", () => this.save());
-    this.wrap("skipBack", () => this.save());
-    this.wrap("setVolume", () => this.saveVolume());
-    this.wrap("toggleMute", () => this.saveVolume());
-    this.wrap("cycleRepeat", () => this.saveMode());
-    this.wrap("toggleShuffle", () => this.saveMode());
-  }
-
-  wrap(methodName, afterHook) {
-    const original = this.audioPlayer[methodName];
-    if (typeof original !== "function") return;
-    this.audioPlayer[methodName] = function (...args) {
-      const result = original.apply(this, args);
-      afterHook();
-      return result;
-    };
-  }
-
-  save(immediate = false) {
-    if (!this.state.currentSong) return;
-
-    const doSave = () => {
       try {
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.LAST_SONG,
-          JSON.stringify(this.state.currentSong)
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.QUEUE,
-          JSON.stringify(this.state.queue)
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.QUEUE_INDEX,
-          this.state.queueIndex.toString()
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.IS_PLAYING,
-          this.state.isPlaying.toString()
-        );
-        localStorage.setItem(
-          PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED,
-          JSON.stringify(this.state.recentlyPlayed)
-        );
+        const vol = localStorage.getItem(PersistenceManager.STORAGE_KEYS.VOLUME);
+        if (vol !== null) {
+          this.state.volume = parseFloat(vol);
+          this.audioPlayer.setVolume(this.state.volume);
+        }
 
-        this.saveTime();
-        this.saveVolume();
-        this.saveMode();
+        const muted = localStorage.getItem(PersistenceManager.STORAGE_KEYS.MUTED);
+        if (muted !== null) {
+          this.state.isMuted = muted === "true";
+          if (this.state.isMuted) this.audioPlayer.audio.volume = 0;
+          else this.audioPlayer.audio.volume = this.state.volume;
+        }
+
+        const rate = localStorage.getItem(PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE);
+        if (rate !== null) {
+          this.state.playbackRate = parseFloat(rate);
+          this.audioPlayer.audio.playbackRate = this.state.playbackRate;
+        }
+
+        const repeat = localStorage.getItem(PersistenceManager.STORAGE_KEYS.REPEAT_MODE);
+        if (repeat !== null) this.state.repeatMode = repeat;
+
+        const shuffled = localStorage.getItem(PersistenceManager.STORAGE_KEYS.SHUFFLED);
+        if (shuffled !== null) this.state.isShuffled = shuffled === "true";
+
+        const savedQueue = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE);
+        const savedIdx = localStorage.getItem(PersistenceManager.STORAGE_KEYS.QUEUE_INDEX);
+        const lastSong = localStorage.getItem(PersistenceManager.STORAGE_KEYS.LAST_SONG);
+
+        if (savedQueue && savedIdx !== null && lastSong) {
+          const queue = JSON.parse(savedQueue);
+          const song = JSON.parse(lastSong);
+          const idx = parseInt(savedIdx, 10);
+
+          if (queue.length && idx >= 0 && idx < queue.length && song.id == queue[idx]?.id) {
+            this.state.queue = queue;
+            this.state.queueIndex = idx;
+            this.state.currentSong = song;
+
+            const savedTime = parseFloat(
+              localStorage.getItem(PersistenceManager.STORAGE_KEYS.CURRENT_TIME) || "0"
+            );
+            const wasPlaying =
+              localStorage.getItem(PersistenceManager.STORAGE_KEYS.IS_PLAYING) === "true";
+
+            this.audioPlayer.restorePlaybackState(song, queue, savedTime, wasPlaying);
+          }
+        }
+
+        const recent = localStorage.getItem(PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED);
+        if (recent) {
+          try {
+            this.state.recentlyPlayed = JSON.parse(recent);
+          } catch (e) {}
+        }
+
+        if (window.uiManager) {
+          if (this.state.isDrawerOpen) window.uiManager.updateFullPlayer();
+          window.uiManager.updateMiniPlayer();
+        }
       } catch (e) {
-        console.warn("[Persistence] Save failed:", e);
+        console.warn("[Persistence] Restore error:", e);
       }
-    };
+    },
 
-    if (immediate) {
-      doSave();
-    } else {
-      clearTimeout(this.saveThrottle);
-      this.saveThrottle = setTimeout(doSave, 200);
-    }
-  }
+    // bind
+    bind: () => {
+      const audio = this.audioPlayer.audio;
 
-  saveTime() {
-    if (this.audioPlayer.audio) {
+      audio.addEventListener("play", () => this.save());
+      audio.addEventListener("pause", () => this.save());
+
+      audio.addEventListener("timeupdate", () => {
+        const now = Date.now();
+        if (now - this.lastSavedTime > 2000) {
+          this.lastSavedTime = now;
+          this.saveTime();
+        }
+      });
+
+      window.addEventListener("beforeunload", () => this.save(true));
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") this.save(true);
+      });
+
+      this.wrap("playSong", () => this.save());
+      this.wrap("skipForward", () => this.save());
+      this.wrap("skipBack", () => this.save());
+      this.wrap("setVolume", () => this.saveVolume());
+      this.wrap("toggleMute", () => this.saveVolume());
+      this.wrap("cycleRepeat", () => this.saveMode());
+      this.wrap("toggleShuffle", () => this.saveMode());
+    },
+  };
+
+  // STORAGE: organized original implementations.
+  storage = {
+    // save
+    save: (immediate = false) => {
+      if (!this.state.currentSong) return;
+
+      const doSave = () => {
+        try {
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.LAST_SONG,
+            JSON.stringify(this.state.currentSong)
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.QUEUE,
+            JSON.stringify(this.state.queue)
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.QUEUE_INDEX,
+            this.state.queueIndex.toString()
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.IS_PLAYING,
+            this.state.isPlaying.toString()
+          );
+          localStorage.setItem(
+            PersistenceManager.STORAGE_KEYS.RECENTLY_PLAYED,
+            JSON.stringify(this.state.recentlyPlayed)
+          );
+
+          this.saveTime();
+          this.saveVolume();
+          this.saveMode();
+        } catch (e) {
+          console.warn("[Persistence] Save failed:", e);
+        }
+      };
+
+      if (immediate) {
+        doSave();
+      } else {
+        clearTimeout(this.saveThrottle);
+        this.saveThrottle = setTimeout(doSave, 200);
+      }
+    },
+
+    // saveTime
+    saveTime: () => {
+      if (this.audioPlayer.audio) {
+        localStorage.setItem(
+          PersistenceManager.STORAGE_KEYS.CURRENT_TIME,
+          this.audioPlayer.audio.currentTime.toString()
+        );
+      }
+    },
+
+    // saveVolume
+    saveVolume: () => {
       localStorage.setItem(
-        PersistenceManager.STORAGE_KEYS.CURRENT_TIME,
-        this.audioPlayer.audio.currentTime.toString()
+        PersistenceManager.STORAGE_KEYS.VOLUME,
+        this.state.volume.toString()
       );
-    }
-  }
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.MUTED,
+        this.state.isMuted.toString()
+      );
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE,
+        this.state.playbackRate.toString()
+      );
+    },
 
-  saveVolume() {
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.VOLUME,
-      this.state.volume.toString()
-    );
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.MUTED,
-      this.state.isMuted.toString()
-    );
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.PLAYBACK_RATE,
-      this.state.playbackRate.toString()
-    );
-  }
+    // saveMode
+    saveMode: () => {
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.REPEAT_MODE,
+        this.state.repeatMode
+      );
+      localStorage.setItem(
+        PersistenceManager.STORAGE_KEYS.SHUFFLED,
+        this.state.isShuffled.toString()
+      );
+    },
+  };
 
-  saveMode() {
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.REPEAT_MODE,
-      this.state.repeatMode
-    );
-    localStorage.setItem(
-      PersistenceManager.STORAGE_KEYS.SHUFFLED,
-      this.state.isShuffled.toString()
-    );
+  // UTILS: organized original implementations.
+  utils = {
+    // wrap
+    wrap: (methodName, afterHook) => {
+      const original = this.audioPlayer[methodName];
+      if (typeof original !== "function") return;
+      this.audioPlayer[methodName] = function (...args) {
+        const result = original.apply(this, args);
+        afterHook();
+        return result;
+      };
+    },
+  };
+
+  // Existing method names continue to work.
+  restore(...args) {
+    return this.lifecycle.restore(...args);
+  }
+  bind(...args) {
+    return this.lifecycle.bind(...args);
+  }
+  save(...args) {
+    return this.storage.save(...args);
+  }
+  saveTime(...args) {
+    return this.storage.saveTime(...args);
+  }
+  saveVolume(...args) {
+    return this.storage.saveVolume(...args);
+  }
+  saveMode(...args) {
+    return this.storage.saveMode(...args);
+  }
+  wrap(...args) {
+    return this.utils.wrap(...args);
   }
 }
 
