@@ -13,124 +13,153 @@
     // ----------------------------------------------
     // Byte-level primitives
     // ----------------------------------------------
-    u32(value) {
-      return new Uint8Array([
-        (value >>> 24) & 255,
-        (value >>> 16) & 255,
-        (value >>> 8) & 255,
-        value & 255,
-      ]);
-    }
 
-    synch(value) {
-      return new Uint8Array([
-        (value >>> 21) & 127,
-        (value >>> 14) & 127,
-        (value >>> 7) & 127,
-        value & 127,
-      ]);
-    }
 
-    latin(value) {
-      const text = String(value == null ? "" : value);
-      const out = new Uint8Array(text.length);
-      for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
-      return out;
-    }
 
-    utf16(value) {
-      const text = String(value == null ? "" : value);
-      const out = new Uint8Array(2 + text.length * 2);
-      out[0] = 0xff;
-      out[1] = 0xfe;
-      for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
-        out[2 + i * 2] = code & 255;
-        out[3 + i * 2] = (code >>> 8) & 255;
-      }
-      return out;
-    }
 
-    cat(chunks) {
-      let total = 0;
-      for (const chunk of chunks) total += chunk.length;
 
-      const out = new Uint8Array(total);
-      let offset = 0;
-      for (const chunk of chunks) {
-        out.set(chunk, offset);
-        offset += chunk.length;
-      }
-      return out;
-    }
-
-    writeFrame(id, data) {
-      this.frames.push(
-        this.cat([
-          this.latin(id),
-          this.u32(data.length),
-          new Uint8Array([0, 0]),
-          data,
-        ])
-      );
-    }
 
     // ----------------------------------------------
     // High-level tag writers
     // ----------------------------------------------
-    text(id, value) {
-      const v = value == null ? "" : String(value).trim();
-      if (!v) return this;
-      this.writeFrame(id, this.cat([new Uint8Array([0x01]), this.utf16(v)]));
-      return this;
-    }
 
-    comment(text, description = "", lang = "eng") {
-      const v = text == null ? "" : String(text);
-      if (!v.trim()) return this;
 
-      this.writeFrame(
-        "COMM",
-        this.cat([
-          new Uint8Array([0x01]),
-          this.latin(lang).slice(0, 3),
-          this.utf16(description),
-          new Uint8Array([0x00, 0x00]),
-          this.utf16(v),
-        ])
-      );
-      return this;
-    }
 
-    picture(bytes, mime = "image/jpeg", type = 0x03, description = "") {
-      if (!bytes || !bytes.length) return this;
+    // ENCODING — grouped original code.
+    encoding = {
+      u32: (value) => {
+        return new Uint8Array([
+          (value >>> 24) & 255,
+          (value >>> 16) & 255,
+          (value >>> 8) & 255,
+          value & 255,
+        ]);
+      },
 
-      const mimeBytes = this.cat([this.latin(mime), new Uint8Array([0])]);
-      const descBytes = this.cat([this.latin(description), new Uint8Array([0])]);
+      synch: (value) => {
+        return new Uint8Array([
+          (value >>> 21) & 127,
+          (value >>> 14) & 127,
+          (value >>> 7) & 127,
+          value & 127,
+        ]);
+      },
 
-      this.writeFrame(
-        "APIC",
-        this.cat([
-          new Uint8Array([0x00]),
-          mimeBytes,
-          new Uint8Array([type]),
-          descBytes,
-          bytes,
-        ])
-      );
-      return this;
-    }
+      latin: (value) => {
+        const text = String(value == null ? "" : value);
+        const out = new Uint8Array(text.length);
+        for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
+        return out;
+      },
 
-    build() {
-      const body = this.cat(this.frames);
-      const header = this.cat([
-        new Uint8Array([0x49, 0x44, 0x33]), // "ID3"
-        new Uint8Array([0x03, 0x00]), // v2.3.0
-        new Uint8Array([0x00]), // flags
-        this.synch(body.length),
-      ]);
-      return this.cat([header, body]);
-    }
+      utf16: (value) => {
+        const text = String(value == null ? "" : value);
+        const out = new Uint8Array(2 + text.length * 2);
+        out[0] = 0xff;
+        out[1] = 0xfe;
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          out[2 + i * 2] = code & 255;
+          out[3 + i * 2] = (code >>> 8) & 255;
+        }
+        return out;
+      },
+
+      cat: (chunks) => {
+        let total = 0;
+        for (const chunk of chunks) total += chunk.length;
+
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          out.set(chunk, offset);
+          offset += chunk.length;
+        }
+        return out;
+      },
+    };
+
+    // TAGGING — grouped original code.
+    tagging = {
+      writeFrame: (id, data) => {
+        this.frames.push(
+          this.cat([
+            this.latin(id),
+            this.u32(data.length),
+            new Uint8Array([0, 0]),
+            data,
+          ])
+        );
+      },
+
+      text: (id, value) => {
+        const v = value == null ? "" : String(value).trim();
+        if (!v) return this;
+        this.writeFrame(id, this.cat([new Uint8Array([0x01]), this.utf16(v)]));
+        return this;
+      },
+
+      comment: (text, description = "", lang = "eng") => {
+        const v = text == null ? "" : String(text);
+        if (!v.trim()) return this;
+
+        this.writeFrame(
+          "COMM",
+          this.cat([
+            new Uint8Array([0x01]),
+            this.latin(lang).slice(0, 3),
+            this.utf16(description),
+            new Uint8Array([0x00, 0x00]),
+            this.utf16(v),
+          ])
+        );
+        return this;
+      },
+
+      picture: (bytes, mime = "image/jpeg", type = 0x03, description = "") => {
+        if (!bytes || !bytes.length) return this;
+
+        const mimeBytes = this.cat([this.latin(mime), new Uint8Array([0])]);
+        const descBytes = this.cat([this.latin(description), new Uint8Array([0])]);
+
+        this.writeFrame(
+          "APIC",
+          this.cat([
+            new Uint8Array([0x00]),
+            mimeBytes,
+            new Uint8Array([type]),
+            descBytes,
+            bytes,
+          ])
+        );
+        return this;
+      },
+    };
+
+    // OUTPUT — grouped original code.
+    output = {
+      build: () => {
+        const body = this.cat(this.frames);
+        const header = this.cat([
+          new Uint8Array([0x49, 0x44, 0x33]), // "ID3"
+          new Uint8Array([0x03, 0x00]), // v2.3.0
+          new Uint8Array([0x00]), // flags
+          this.synch(body.length),
+        ]);
+        return this.cat([header, body]);
+      },
+    };
+
+    u32(...args) { return this.encoding.u32(...args); }
+    synch(...args) { return this.encoding.synch(...args); }
+    latin(...args) { return this.encoding.latin(...args); }
+    utf16(...args) { return this.encoding.utf16(...args); }
+    cat(...args) { return this.encoding.cat(...args); }
+    writeFrame(...args) { return this.tagging.writeFrame(...args); }
+    text(...args) { return this.tagging.text(...args); }
+    comment(...args) { return this.tagging.comment(...args); }
+    picture(...args) { return this.tagging.picture(...args); }
+    build(...args) { return this.output.build(...args); }
   }
 
   function stripExistingID3(arrayBuffer) {
