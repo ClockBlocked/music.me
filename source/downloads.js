@@ -204,112 +204,144 @@
     // ----------------------------------------------
     // Search
     // ----------------------------------------------
-    async search(query) {
-      const key = String(query || "").trim().toLowerCase();
-      if (!key) return null;
-      if (this.cache.has(key)) return this.cache.get(key);
 
-      const apiKey = YouTubeService.apiKey;
-      if (!apiKey) {
-        throw new Error("YouTube API key not configured. Open Settings → YouTube.");
-      }
-
-      const url =
-        "https://www.googleapis.com/youtube/v3/search" +
-        `?part=snippet&type=video&maxResults=1&videoEmbeddable=true&safeSearch=none&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
-
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`YouTube search failed (${res.status})`);
-
-      const data = await res.json();
-      const item = data.items && data.items[0];
-      if (!item || !item.id || !item.id.videoId) return null;
-
-      const thumbs = item.snippet.thumbnails || {};
-      const result = {
-        videoId: item.id.videoId,
-        title: item.snippet.title,
-        channel: item.snippet.channelTitle,
-        thumbnail: (thumbs.high || thumbs.medium || thumbs.default || {}).url || "",
-      };
-
-      this.cache.set(key, result);
-      return result;
-    }
-
-    findMusicVideo(song) {
-      if (!song) return null;
-      const parts = [song.title, song.artist, "official music video"].filter(Boolean);
-      return this.search(parts.join(" "));
-    }
 
     // ----------------------------------------------
     // IFrame API player
     // ----------------------------------------------
-    loadApi() {
-      if (window.YT && window.YT.Player) return Promise.resolve();
-      if (this.apiPromise) return this.apiPromise;
 
-      this.apiPromise = new Promise((resolve, reject) => {
-        const prior = window.onYouTubeIframeAPIReady;
 
-        window.onYouTubeIframeAPIReady = () => {
-          if (typeof prior === "function") {
-            try {
-              prior();
-            } catch {}
-          }
-          resolve();
+    // SEARCH: original behavior, organized together.
+    search = {
+      // search
+      search: async (query) => {
+        const key = String(query || "").trim().toLowerCase();
+        if (!key) return null;
+        if (this.cache.has(key)) return this.cache.get(key);
+
+        const apiKey = YouTubeService.apiKey;
+        if (!apiKey) {
+          throw new Error("YouTube API key not configured. Open Settings → YouTube.");
+        }
+
+        const url =
+          "https://www.googleapis.com/youtube/v3/search" +
+          `?part=snippet&type=video&maxResults=1&videoEmbeddable=true&safeSearch=none&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`YouTube search failed (${res.status})`);
+
+        const data = await res.json();
+        const item = data.items && data.items[0];
+        if (!item || !item.id || !item.id.videoId) return null;
+
+        const thumbs = item.snippet.thumbnails || {};
+        const result = {
+          videoId: item.id.videoId,
+          title: item.snippet.title,
+          channel: item.snippet.channelTitle,
+          thumbnail: (thumbs.high || thumbs.medium || thumbs.default || {}).url || "",
         };
 
-        const script = document.createElement("script");
-        script.src = "https://www.youtube.com/iframe_api";
-        script.async = true;
-        script.onerror = () => reject(new Error("Failed to load YouTube IFrame API"));
-        document.head.appendChild(script);
-      });
+        this.cache.set(key, result);
+        return result;
+      },
 
-      return this.apiPromise;
-    }
+      // findMusicVideo
+      findMusicVideo: (song) => {
+        if (!song) return null;
+        const parts = [song.title, song.artist, "official music video"].filter(Boolean);
+        return this.search(parts.join(" "));
+      },
+    };
 
-    async createPlayer(hostEl, videoId, opts = {}) {
-      await this.loadApi();
-      this.destroyPlayer();
+    // LIFECYCLE: original behavior, organized together.
+    lifecycle = {
+      // loadApi
+      loadApi: () => {
+        if (window.YT && window.YT.Player) return Promise.resolve();
+        if (this.apiPromise) return this.apiPromise;
 
-      return new Promise((resolve) => {
-        const player = new window.YT.Player(hostEl, {
-          videoId,
-          width: "100%",
-          height: "100%",
-          playerVars: {
-            autoplay: opts.autoplay ? 1 : 0,
-            playsinline: 1,
-            rel: 0,
-            modestbranding: 1,
-            iv_load_policy: 3,
-            fs: 1,
-          },
-          events: {
-            onReady: (e) => {
+        this.apiPromise = new Promise((resolve, reject) => {
+          const prior = window.onYouTubeIframeAPIReady;
+
+          window.onYouTubeIframeAPIReady = () => {
+            if (typeof prior === "function") {
               try {
-                if (opts.autoplay) e.target.playVideo();
+                prior();
               } catch {}
-              resolve(e.target);
-            },
-            onError: () => resolve(null),
-          },
-        });
-        this.player = player;
-      });
-    }
+            }
+            resolve();
+          };
 
-    destroyPlayer() {
-      if (this.player) {
-        try {
-          this.player.destroy();
-        } catch {}
-        this.player = null;
-      }
+          const script = document.createElement("script");
+          script.src = "https://www.youtube.com/iframe_api";
+          script.async = true;
+          script.onerror = () => reject(new Error("Failed to load YouTube IFrame API"));
+          document.head.appendChild(script);
+        });
+
+        return this.apiPromise;
+      },
+
+      // createPlayer
+      createPlayer: async (hostEl, videoId, opts = {}) => {
+        await this.loadApi();
+        this.destroyPlayer();
+
+        return new Promise((resolve) => {
+          const player = new window.YT.Player(hostEl, {
+            videoId,
+            width: "100%",
+            height: "100%",
+            playerVars: {
+              autoplay: opts.autoplay ? 1 : 0,
+              playsinline: 1,
+              rel: 0,
+              modestbranding: 1,
+              iv_load_policy: 3,
+              fs: 1,
+            },
+            events: {
+              onReady: (e) => {
+                try {
+                  if (opts.autoplay) e.target.playVideo();
+                } catch {}
+                resolve(e.target);
+              },
+              onError: () => resolve(null),
+            },
+          });
+          this.player = player;
+        });
+      },
+
+      // destroyPlayer
+      destroyPlayer: () => {
+        if (this.player) {
+          try {
+            this.player.destroy();
+          } catch {}
+          this.player = null;
+        }
+      },
+    };
+
+    // Preserve original method names for all callers.
+    async search(...args) {
+      return this.search.search(...args);
+    }
+    findMusicVideo(...args) {
+      return this.search.findMusicVideo(...args);
+    }
+    loadApi(...args) {
+      return this.lifecycle.loadApi(...args);
+    }
+    async createPlayer(...args) {
+      return this.lifecycle.createPlayer(...args);
+    }
+    destroyPlayer(...args) {
+      return this.lifecycle.destroyPlayer(...args);
     }
   }
 
