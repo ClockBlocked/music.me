@@ -368,48 +368,20 @@ class AppShell {
   };
 
   // Compatibility: flat method names still delegate to their original implementations.
-  start(...args) {
-    return this.lifecycle.start(...args);
-  }
-  init(...args) {
-    return this.lifecycle.init(...args);
-  }
-  bindActions(...args) {
-    return this.events.bindActions(...args);
-  }
-  on(...args) {
-    return this.events.on(...args);
-  }
-  handleAction(...args) {
-    return this.events.handleAction(...args);
-  }
-  syncActiveNav(...args) {
-    return this.sync.syncActiveNav(...args);
-  }
-  syncThemeIcon(...args) {
-    return this.sync.syncThemeIcon(...args);
-  }
-  syncFollowStates(...args) {
-    return this.sync.syncFollowStates(...args);
-  }
-  syncRailPlayer(...args) {
-    return this.sync.syncRailPlayer(...args);
-  }
-  syncRailProgress(...args) {
-    return this.sync.syncRailProgress(...args);
-  }
-  renderTopArtists(...args) {
-    return this.views.renderTopArtists(...args);
-  }
-  toggleFollow(...args) {
-    return this.controls.toggleFollow(...args);
-  }
-  async shufflePlay(...args) {
-    return this.controls.shufflePlay(...args);
-  }
-  pickTopArtists(...args) {
-    return this.utils.pickTopArtists(...args);
-  }
+  start(...args) { return this.lifecycle.start(...args); }
+  init(...args) { return this.lifecycle.init(...args); }
+  bindActions(...args) { return this.events.bindActions(...args); }
+  on(...args) { return this.events.on(...args); }
+  handleAction(...args) { return this.events.handleAction(...args); }
+  syncActiveNav(...args) { return this.sync.syncActiveNav(...args); }
+  syncThemeIcon(...args) { return this.sync.syncThemeIcon(...args); }
+  syncFollowStates(...args) { return this.sync.syncFollowStates(...args); }
+  syncRailPlayer(...args) { return this.sync.syncRailPlayer(...args); }
+  syncRailProgress(...args) { return this.sync.syncRailProgress(...args); }
+  renderTopArtists(...args) { return this.views.renderTopArtists(...args); }
+  toggleFollow(...args) { return this.controls.toggleFollow(...args); }
+  async shufflePlay(...args) { return this.controls.shufflePlay(...args); }
+  pickTopArtists(...args) { return this.utils.pickTopArtists(...args); }
 }
 
 window.AppShell = AppShell;
