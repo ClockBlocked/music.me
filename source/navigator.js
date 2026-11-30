@@ -296,33 +296,12 @@ class AppNavigator {
   goCreatePlaylist()          { return this.go("createPlaylist"); }
   goArtist(artistId, albumId) { return this.go("artist", { artistId, albumId }); }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   normalizePath(path) { return this._normalize(path); }
   handlePopState()    { return this.onPopState(); }
   syncWithUrl()       { return this.syncFromUrl(); }
 
   // NAVIGATION: cohesive behavior and related operations.
   navigation = {
-    // go: original logic preserved.
     go: (page, opts = {}) => {
       if (
         page === "artist" &&
@@ -335,7 +314,6 @@ class AppNavigator {
       return this._commit(page, opts);
     },
 
-    // switchAlbum: original logic preserved.
     switchAlbum: async (artistId, albumId) => {
       const state = this.state;
       const ui = this.ui;
@@ -373,13 +351,11 @@ class AppNavigator {
       }, 60);
     },
 
-    // _pageTransition: original logic preserved.
     _pageTransition: (page, opts = {}) => {
       if (this._navigating) return;
       return this._commit(page, opts);
     },
 
-    // _commit: original logic preserved.
     _commit: async (page, opts = {}) => {
       const state = this.state;
       const ui = this.ui;
@@ -453,12 +429,10 @@ class AppNavigator {
       ui.render();
     },
 
-    // setUrl: original logic preserved.
     setUrl: (page, artistId, albumId) => {
       this._push(this.pathFor(page, { artistId, albumId }));
     },
 
-    // goTo: original logic preserved.
     goTo: (page, artistId, albumId) => {
       return this.go(page, { artistId, albumId });
     },
@@ -466,7 +440,6 @@ class AppNavigator {
 
   // ROUTES: cohesive behavior and related operations.
   routes = {
-    // pathFor: original logic preserved.
     pathFor: (page, opts = {}) => {
       switch (page) {
         case "home":
@@ -510,7 +483,6 @@ class AppNavigator {
       }
     },
 
-    // _libraryPath: original logic preserved.
     _libraryPath: (opts = {}) => {
       const library = this.ui.libraryPage;
       const view = opts.view || library?.view || "overview";
@@ -525,7 +497,6 @@ class AppNavigator {
       return "/library/";
     },
 
-    // _swapArtistSections: original logic preserved.
     _swapArtistSections: (artist, album) => {
       const ui = this.ui;
       const artistPage = ui.artistPage;
@@ -587,7 +558,6 @@ class AppNavigator {
       }));
     },
 
-    // _parsePlaylist: original logic preserved.
     _parsePlaylist: (parts, deepLinkSong) => {
       const state = this.state;
       if (!parts[1]) { state.currentPage = "404"; return; }
@@ -611,7 +581,6 @@ class AppNavigator {
       if (deepLinkSong) state.pendingDeepLinkSong = deepLinkSong;
     },
 
-    // _parseArtist: original logic preserved.
     _parseArtist: async (parts, deepLinkSong) => {
       const state = this.state;
       if (!parts[1]) { state.currentPage = "404"; return; }
@@ -634,7 +603,6 @@ class AppNavigator {
       if (deepLinkSong) state.pendingDeepLinkSong = deepLinkSong;
     },
 
-    // _parseLibrary: original logic preserved.
     _parseLibrary: (parts) => {
       const library = this.ui.libraryPage;
       if (!library) return;
@@ -691,7 +659,6 @@ class AppNavigator {
       }
     },
 
-    // _parseDiscover: original logic preserved.
     _parseDiscover: (parts) => {
       const library = this.ui.libraryPage;
       if (!library) return;
@@ -713,7 +680,6 @@ class AppNavigator {
 
   // SYNC: cohesive behavior and related operations.
   sync = {
-    // syncFromUrl: original logic preserved.
     syncFromUrl: async () => {
       const parts = window.location.pathname.split("/").filter((p) => p);
       const params = new URLSearchParams(window.location.search);
@@ -783,12 +749,10 @@ class AppNavigator {
       this.ui.render();
     },
 
-    // onPopState: original logic preserved.
     onPopState: () => {
       this.syncFromUrl();
     },
 
-    // updateActiveNav: original logic preserved.
     updateActiveNav: () => {
       document.querySelectorAll("nav .link[data-nav]").forEach((link) => {
         const isPlaylistsArea =
@@ -800,7 +764,6 @@ class AppNavigator {
       });
     },
 
-    // updateTitle: original logic preserved.
     updateTitle: () => {
       const state = this.state;
       const page = state.currentPage;
@@ -829,7 +792,6 @@ class AppNavigator {
       document.title = titles[page] ?? "MyBeats";
     },
 
-    // updateBreadcrumbs: original logic preserved.
     updateBreadcrumbs: () => {
       const container = document.getElementById("breadcrumb-items");
       if (!container) return;
@@ -845,7 +807,6 @@ class AppNavigator {
       }
     },
 
-    // toggleBreadcrumb: original logic preserved.
     toggleBreadcrumb: () => {
       const nav = document.querySelector('[data-navbar="breadcrumbs"]');
       if (!nav) return;
@@ -856,14 +817,12 @@ class AppNavigator {
 
   // UTILS: cohesive behavior and related operations.
   utils = {
-    // _normalize: original logic preserved.
     _normalize: (path) => {
       if (!path) return "/";
       const stripped = path.replace(/\/+$/, "");
       return stripped === "" ? "/" : stripped;
     },
 
-    // _push: original logic preserved.
     _push: (url, stateObj = {}) => {
       const current = this._normalize(window.location.pathname);
       const target = this._normalize(url);
@@ -872,7 +831,6 @@ class AppNavigator {
       history.pushState(stateObj, "", url);
     },
 
-    // _renderCrumbs: original logic preserved.
     _renderCrumbs: (container, crumbs) => {
       if (!crumbs.length) {
         container.innerHTML = '<span class="item active">Home</span>';
@@ -891,7 +849,6 @@ class AppNavigator {
         .join("");
     },
 
-    // getBreadcrumbs: original logic preserved.
     getBreadcrumbs: () => {
       const crumbs = [];
       const state = this.state;
