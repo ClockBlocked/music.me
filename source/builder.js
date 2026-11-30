@@ -1487,379 +1487,475 @@ class Search {
     this._allSongsPromise = null;
   }
 
-  openSearch() {
-    this.ui.state.isSearchOpen = true;
-    this.ui.state.searchQuery = "";
-    document.querySelector(".breadcrumb-wrapper")?.classList.add("search-active");
 
-    const searchBar = document.getElementById("search-bar");
-    if (searchBar) {
-      searchBar.classList.remove("hidden");
-      searchBar.style.opacity = "0";
-      requestAnimationFrame(() => { searchBar.style.opacity = "1"; });
-      if (window.innerWidth > 768) setTimeout(() => document.getElementById("search-input")?.focus(), 150);
-    }
-    this.resetResults();
-    this.bindKeyboard();
-  }
 
-  closeSearch() {
-    this.ui.state.isSearchOpen = false;
-    this.ui.state.searchQuery = "";
-    document.querySelector(".breadcrumb-wrapper")?.classList.remove("search-active");
-    const searchBar = document.getElementById("search-bar");
-    if (searchBar) {
-      searchBar.style.opacity = "0";
-      setTimeout(() => {
-        searchBar.classList.add("hidden");
-        searchBar.style.opacity = "";
-      }, 300);
-    }
-    const input = document.getElementById("search-input");
-    if (input) input.value = "";
-    this.resetResults();
-  }
 
-  getResultsEl() {
-    let el = document.getElementById("search-results-container");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "search-results-container";
-      const host = document.querySelector("#search-bar .panel") || document.getElementById("search-bar");
-      host?.appendChild(el);
-    }
-    return el;
-  }
 
-  resetResults() {
-    const el = document.getElementById("search-results-container");
-    if (el) { el.className = "results hidden"; el.innerHTML = ""; }
-    this.activeIndex = -1;
-    this.lastQueue = null;
-  }
 
-  async updateDropdown() {
-    if (!this.ui.state.isSearchOpen) return;
-    const query = (this.ui.state.searchQuery || "").trim();
-    const el = this.getResultsEl();
-    if (!el) return;
-    if (!query) { this.resetResults(); return; }
-
-    el.className = "srResults";
-    el.innerHTML = `<div class="srEmpty"><span class="srEmptyIcon">${Icons.general.search(26)}</span><p class="srEmptyTitle">Searching…</p></div>`;
-
-    if (!this._allSongsPromise) {
-      this._allSongsPromise = window.MusicStore.loadAllSongs().catch(() => null);
-    }
-    await this._allSongsPromise;
-
-    if (!this.ui.state.isSearchOpen) return;
-    const currentQuery = (this.ui.state.searchQuery || "").trim();
-    if (!currentQuery) { this.resetResults(); return; }
-
-    el.innerHTML = this.renderDropdown();
-    this.activeIndex = -1;
-    this.attachResultEvents(el);
-  }
-
-  collectHits(query) {
-    const state = this.ui.state;
-    const lower = query.toLowerCase();
-    const score = (text) => {
-      const t = (text || "").toLowerCase();
-      if (!t || !lower) return 0;
-      if (t === lower) return 3;
-      if (t.startsWith(lower)) return 2;
-      return t.includes(lower) ? 1 : 0;
-    };
-
-    const songs = Array.from(window.MusicStore.songCache.values());
-    const songHits = songs
-      .map((song) => ({ kind: "song", ref: song, sc: Math.max(score(song.title), score(song.artist) * 0.65, score(song.album) * 0.65) }))
-      .filter((h) => h.sc > 0)
-      .sort((a, b) => b.sc - a.sc);
-
-    const artistRecords = (window.MusicStore.index || []).map((entry) => {
-      const full = window.MusicStore.artists[String(entry.id)];
-      return full || {
-        id: entry.id,
-        artist: entry.artist,
-        genre: entry.genre,
-        imageUrl: "",
-        albums: [],
-      };
-    });
-
-    const artistHits = artistRecords
-      .map((a) => ({ kind: "artist", ref: a, sc: score(a.artist) * 1.25 }))
-      .filter((h) => h.sc > 0)
-      .sort((a, b) => b.sc - a.sc);
-
-    const albumHits = [];
-    for (const album of window.MusicStore.albumCache.values()) {
-      const sc = score(album.album) * 1.15;
-      if (sc > 0) {
-        albumHits.push({
-          kind: "album",
-          ref: {
-            artistId: album.artistId,
-            albumId: album.id,
-            artistName: album.artistName,
-            albumName: album.album,
-            coverUrl: album.coverUrl,
-            year: album.year || "",
-            songCount: album.songCount || album.songs?.length || 0,
-          },
-          sc,
-        });
-      }
-    }
-    albumHits.sort((a, b) => b.sc - a.sc);
-
-    const playlistHits = (state.playlists || [])
-      .map((p) => ({ kind: "playlist", ref: p, sc: score(p.name) * 1.1 }))
-      .filter((h) => h.sc > 0)
-      .sort((a, b) => b.sc - a.sc);
-
-    const top = [artistHits[0], songHits[0], albumHits[0], playlistHits[0]].filter(Boolean).sort((a, b) => b.sc - a.sc)[0] || null;
-    const without = (list) => list.filter((h) => !top || h.ref !== top.ref);
-
-    return {
-      top,
-      songs: (top?.kind === "song" ? without(songHits) : songHits).slice(0, 5),
-      artists: (top?.kind === "artist" ? without(artistHits) : artistHits).slice(0, 6),
-      albums: (top?.kind === "album" ? without(albumHits) : albumHits).slice(0, 6),
-      playlists: (top?.kind === "playlist" ? without(playlistHits) : playlistHits).slice(0, 3),
-    };
-  }
 
   escapeText(text) { return Utils.esc(text == null ? "" : String(text)); }
 
-  highlightText(text, query) {
-    const escaped = this.escapeText(text);
-    const needle = this.escapeText(query.trim());
-    if (!needle) return escaped;
-    const rx = new RegExp("(" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
-    return escaped.replace(rx, '<mark class="sr-hl">$1</mark>');
-  }
 
-  renderHero(top, query) {
-    const kindLabel = { song: "Song", artist: "Artist", album: "Album", playlist: "Playlist" };
-    let art = "", title = "", sub = "", attrs = "", playBtn = "";
 
-    if (top.kind === "song") {
-      const s = top.ref;
-      attrs = `data-sr-song="${this.escapeText(s.id)}"`;
-      art = `<img src="${this.escapeText(s.coverUrl || "")}" alt="" loading="lazy">`;
-      title = this.highlightText(s.title, query);
-      sub = `${kindLabel.song} · ${this.highlightText(s.artist || "", query)}${s.album ? ` · ${this.highlightText(s.album, query)}` : ""}`;
-      playBtn = `<button type="button" class="srHeroPlay" data-sr-play data-sr-song="${this.escapeText(s.id)}" aria-label="Play ${this.escapeText(s.title)}">${Icons.player.play(16)}</button>`;
-    } else if (top.kind === "artist") {
-      const a = top.ref;
-      const albums = a.albums ? a.albums.length : 0;
-      const songs = a.albums ? a.albums.reduce((n, alb) => n + (alb.songCount || 0), 0) : 0;
-      attrs = `data-sr-artist="${this.escapeText(a.id)}"`;
-      art = `<img src="${this.escapeText(a.imageUrl || "")}" alt="" loading="lazy">`;
-      title = this.highlightText(a.artist, query);
-      sub = `${kindLabel.artist}${a.genre ? ` · ${this.highlightText(a.genre, query)}` : ""} · ${albums} album${albums === 1 ? "" : "s"} · ${songs} song${songs === 1 ? "" : "s"}`;
-      playBtn = `<button type="button" class="srHeroPlay" data-sr-play data-sr-artist="${this.escapeText(a.id)}" aria-label="Play ${this.escapeText(a.artist)}">${Icons.player.play(16)}</button>`;
-    } else if (top.kind === "album") {
-      const al = top.ref;
-      attrs = `data-sr-album="${this.escapeText(al.albumId)}" data-artist-id="${this.escapeText(al.artistId)}"`;
-      art = `<img src="${this.escapeText(al.coverUrl || "")}" alt="" loading="lazy">`;
-      title = this.highlightText(al.albumName, query);
-      sub = `${kindLabel.album}${al.year ? ` · ${this.escapeText(al.year)}` : ""} · ${this.highlightText(al.artistName, query)} · ${al.songCount} song${al.songCount === 1 ? "" : "s"}`;
-      playBtn = `<button type="button" class="srHeroPlay" data-sr-play data-sr-album="${this.escapeText(al.albumId)}" data-artist-id="${this.escapeText(al.artistId)}" aria-label="Play ${this.escapeText(al.albumName)}">${Icons.player.play(16)}</button>`;
-    } else {
-      const p = top.ref;
-      attrs = `data-sr-playlist="${this.escapeText(p.id)}"`;
-      art = `<span class="srHeroArtFallback">${Icons.general.playlist(30)}</span>`;
-      title = this.highlightText(p.name, query);
-      sub = `${kindLabel.playlist} · ${p.songs.length} song${p.songs.length === 1 ? "" : "s"}`;
-    }
 
-    return `
-      <div class="srHero" data-sr-item ${attrs} role="button" tabindex="-1">
-        <span class="srHeroArt${top.kind === "artist" ? " round" : ""}">
-          ${art}${playBtn}
-        </span>
-        <span class="srHeroBody">
-          <span class="srHeroBadge">${Icons.general.sparkles(12)} Top result</span>
-          <span class="srHeroTitle">${title}</span>
-          <span class="srHeroSub">${sub}</span>
-        </span>
-      </div>
-    `;
-  }
 
-  songRow(song, index, query) {
-    const isFav = this.ui.favorites.isSong(song.id);
-    return `
-      <div class="srRow" data-sr-item data-sr-song="${this.escapeText(song.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
-        <span class="srRowNum">${index + 1}</span>
-        <span class="srRowArt"><img src="${this.escapeText(song.coverUrl || "")}" alt="" loading="lazy"><span class="srRowPlay">${Icons.player.play(11)}</span></span>
-        <span class="srRowText"><span class="srRowTitle">${this.highlightText(song.title, query)}</span><span class="srRowSub">${this.highlightText(song.artist || "", query)}${song.album ? ` · ${this.highlightText(song.album, query)}` : ""}</span></span>
-        <button type="button" class="srIconBtn heart${isFav ? " favorited is-favorite" : ""}" data-fav-song="${this.escapeText(song.id)}" aria-label="Favorite ${this.escapeText(song.title)}">${this.ui.likeStatus("song", isFav, false, null)}</button>
-        <button type="button" class="srIconBtn" data-more-song="${this.escapeText(song.id)}" aria-label="More options">${Icons.general.moreVert(15)}</button>
-        <span class="srRowTime">${this.escapeText(song.duration || "")}</span>
-      </div>
-    `;
-  }
 
-  albumCard(album, index, query) {
-    return `
-      <div class="srCard" data-sr-item data-sr-album="${this.escapeText(album.albumId)}" data-artist-id="${this.escapeText(album.artistId)}" role="button" tabindex="-1" style="--sr-i:${index}">
-        <span class="srCardArt"><img src="${this.escapeText(album.coverUrl || "")}" alt="" loading="lazy"><button type="button" class="srCardPlay" data-sr-play data-sr-album="${this.escapeText(album.albumId)}" data-artist-id="${this.escapeText(album.artistId)}" aria-label="Play ${this.escapeText(album.albumName)}">${Icons.player.play(13)}</button></span>
-        <span class="srCardTitle">${this.highlightText(album.albumName, query)}</span>
-        <span class="srCardSub">${album.year ? `${this.escapeText(album.year)} · ` : ""}${this.highlightText(album.artistName, query)}</span>
-      </div>
-    `;
-  }
 
-  artistCard(artist, index, query) {
-    const albums = artist.albums ? artist.albums.length : 0;
-    return `
-      <div class="srCard srCardArtist" data-sr-item data-sr-artist="${this.escapeText(artist.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
-        <span class="srCardArt round"><img src="${this.escapeText(artist.imageUrl || "")}" alt="" loading="lazy"></span>
-        <span class="srCardTitle">${this.highlightText(artist.artist, query)}</span>
-        <span class="srCardSub">Artist · ${albums} album${albums === 1 ? "" : "s"}</span>
-      </div>
-    `;
-  }
 
-  playlistRow(playlist, index, query) {
-    return `
-      <div class="srRow" data-sr-item data-sr-playlist="${this.escapeText(playlist.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
-        <span class="srRowArt srRowArtPl">${Icons.general.playlist(20)}</span>
-        <span class="srRowText"><span class="srRowTitle">${this.highlightText(playlist.name, query)}</span><span class="srRowSub">Playlist · ${playlist.songs.length} song${playlist.songs.length === 1 ? "" : "s"}</span></span>
-        <span class="srRowGo">${Icons.general.arrowRight(15)}</span>
-      </div>
-    `;
-  }
 
-  renderDropdown() {
-    const query = (this.ui.state.searchQuery || "").trim();
-    if (!query) return "";
-    const { top, songs, artists, albums, playlists } = this.collectHits(query);
-    this.lastQueue = songs.map((s) => s.ref);
 
-    if (!top && !songs.length && !artists.length && !albums.length && !playlists.length) {
-      return `
-        <div class="srEmpty">
-          <span class="srEmptyIcon">${Icons.general.search(26)}</span>
-          <p class="srEmptyTitle">No results for &ldquo;${this.escapeText(query)}&rdquo;</p>
-          <p class="srEmptySub">Check the spelling, or try a different song, artist, album or playlist.</p>
-        </div>
-      `;
-    }
-
-    const section = (label, inner) => `<section class="srSection"><h4 class="srLabel">${label}</h4>${inner}</section>`;
-
-    let html = "";
-    if (top) html += this.renderHero(top, query);
-    if (songs.length) html += section("Songs", `<div class="srRows">${songs.map((h, i) => this.songRow(h.ref, i, query)).join("")}</div>`);
-    if (albums.length) html += section("Albums", `<div class="srCards">${albums.map((h, i) => this.albumCard(h.ref, i, query)).join("")}</div>`);
-    if (artists.length) html += section("Artists", `<div class="srCards">${artists.map((h, i) => this.artistCard(h.ref, i, query)).join("")}</div>`);
-    if (playlists.length) html += section("Playlists", `<div class="srRows">${playlists.map((h, i) => this.playlistRow(h.ref, i, query)).join("")}</div>`);
-
-    html += `
-      <div class="srFoot">
-        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> navigate</span>
-        <span><kbd>&#8629;</kbd> open</span>
-        <span><kbd>esc</kbd> close</span>
-      </div>
-    `;
-    return html;
-  }
-
-  async activateItem(el, forcePlay = false) {
-    if (!el) return;
-    const d = el.dataset;
-    const ui = this.ui;
-
-    if (d.srSong) {
-      const song = ui.state.getSongById(d.srSong);
-      if (song) {
-        ui.audioPlayer.playSong(song, this.lastQueue && this.lastQueue.length ? this.lastQueue : null, true, "search");
-      }
-      this.closeSearch();
-      return;
-    }
-    if (d.srAlbum) {
-      if (forcePlay) {
-        const queue = await Utils.albumQueue(d.artistId, d.srAlbum);
-        if (queue.length) ui.audioPlayer.playSong(queue[0], queue, true, "album");
-      } else {
-        ui.navigate("artist", d.artistId, d.srAlbum);
-      }
-      this.closeSearch();
-      return;
-    }
-    if (d.srArtist) {
-      if (forcePlay && ui.libraryPage?.playArtist) ui.libraryPage.playArtist(d.srArtist);
-      else ui.navigate("artist", d.srArtist);
-      this.closeSearch();
-      return;
-    }
-    if (d.srPlaylist) {
-      const playlist = (ui.state.playlists || []).find((p) => String(p.id) === String(d.srPlaylist));
-      if (playlist) ui.navigator.goPlaylist(playlist.id);
-      this.closeSearch();
-    }
-  }
-
-  attachResultEvents(container) {
-    if (!container) return;
-    if (!container.hasDelegatedResults) {
-      container.hasDelegatedResults = true;
-      container.addEventListener("click", (e) => {
-        const more = e.target.closest("[data-more-song]");
-        if (more) {
-          e.stopPropagation();
-          this.ui.contentEvents.showSongMenu(more.dataset.moreSong, e);
-          return;
-        }
-        const play = e.target.closest("[data-sr-play]");
-        if (play) { e.stopPropagation(); this.activateItem(play, true); return; }
-        const item = e.target.closest("[data-sr-item]");
-        if (item) {
-          if (e.target.closest("[data-fav-song]")) return;
-          this.activateItem(item, false);
-        }
-      });
-    }
-    container.querySelectorAll("[data-fav-song]").forEach((btn) =>
-      this.ui.contentEvents.setupHeartButton(btn, "song", btn.dataset.favSong)
-    );
-  }
-
-  bindKeyboard() {
-    if (this.keyboardBound) return;
-    const input = document.getElementById("search-input");
-    if (!input) return;
-    this.keyboardBound = true;
-
-    input.addEventListener("keydown", (e) => {
-      if (!this.ui.state.isSearchOpen) return;
-      const items = [...document.querySelectorAll("#search-results-container [data-sr-item]")];
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        if (!items.length) return;
-        e.preventDefault();
-        this.activeIndex = e.key === "ArrowDown"
-          ? (this.activeIndex + 1) % items.length
-          : (this.activeIndex - 1 + items.length) % items.length;
-        items.forEach((el, i) => el.classList.toggle("sr-active", i === this.activeIndex));
-        items[this.activeIndex].scrollIntoView?.({ block: "nearest" });
-      } else if (e.key === "Enter") {
-        if (!items.length) return;
-        e.preventDefault();
-        this.activateItem(items[this.activeIndex] || items[0], false);
-      }
-    });
-  }
 
   attachCategoryCollapse() {}
   attachSearchDropdownEvents() {}
+  // CONTROLS: cohesive behavior and related operations.
+  controls = {
+    // openSearch: original logic preserved.
+    openSearch: () => {
+      this.ui.state.isSearchOpen = true;
+      this.ui.state.searchQuery = "";
+      document.querySelector(".breadcrumb-wrapper")?.classList.add("search-active");
+
+      const searchBar = document.getElementById("search-bar");
+      if (searchBar) {
+        searchBar.classList.remove("hidden");
+        searchBar.style.opacity = "0";
+        requestAnimationFrame(() => { searchBar.style.opacity = "1"; });
+        if (window.innerWidth > 768) setTimeout(() => document.getElementById("search-input")?.focus(), 150);
+      }
+      this.resetResults();
+      this.bindKeyboard();
+    },
+
+    // closeSearch: original logic preserved.
+    closeSearch: () => {
+      this.ui.state.isSearchOpen = false;
+      this.ui.state.searchQuery = "";
+      document.querySelector(".breadcrumb-wrapper")?.classList.remove("search-active");
+      const searchBar = document.getElementById("search-bar");
+      if (searchBar) {
+        searchBar.style.opacity = "0";
+        setTimeout(() => {
+          searchBar.classList.add("hidden");
+          searchBar.style.opacity = "";
+        }, 300);
+      }
+      const input = document.getElementById("search-input");
+      if (input) input.value = "";
+      this.resetResults();
+    },
+
+    // activateItem: original logic preserved.
+    activateItem: async (el, forcePlay = false) => {
+      if (!el) return;
+      const d = el.dataset;
+      const ui = this.ui;
+
+      if (d.srSong) {
+        const song = ui.state.getSongById(d.srSong);
+        if (song) {
+          ui.audioPlayer.playSong(song, this.lastQueue && this.lastQueue.length ? this.lastQueue : null, true, "search");
+        }
+        this.closeSearch();
+        return;
+      }
+      if (d.srAlbum) {
+        if (forcePlay) {
+          const queue = await Utils.albumQueue(d.artistId, d.srAlbum);
+          if (queue.length) ui.audioPlayer.playSong(queue[0], queue, true, "album");
+        } else {
+          ui.navigate("artist", d.artistId, d.srAlbum);
+        }
+        this.closeSearch();
+        return;
+      }
+      if (d.srArtist) {
+        if (forcePlay && ui.libraryPage?.playArtist) ui.libraryPage.playArtist(d.srArtist);
+        else ui.navigate("artist", d.srArtist);
+        this.closeSearch();
+        return;
+      }
+      if (d.srPlaylist) {
+        const playlist = (ui.state.playlists || []).find((p) => String(p.id) === String(d.srPlaylist));
+        if (playlist) ui.navigator.goPlaylist(playlist.id);
+        this.closeSearch();
+      }
+    },
+  };
+
+  // EVENTS: cohesive behavior and related operations.
+  events = {
+    // attachResultEvents: original logic preserved.
+    attachResultEvents: (container) => {
+      if (!container) return;
+      if (!container.hasDelegatedResults) {
+        container.hasDelegatedResults = true;
+        container.addEventListener("click", (e) => {
+          const more = e.target.closest("[data-more-song]");
+          if (more) {
+            e.stopPropagation();
+            this.ui.contentEvents.showSongMenu(more.dataset.moreSong, e);
+            return;
+          }
+          const play = e.target.closest("[data-sr-play]");
+          if (play) { e.stopPropagation(); this.activateItem(play, true); return; }
+          const item = e.target.closest("[data-sr-item]");
+          if (item) {
+            if (e.target.closest("[data-fav-song]")) return;
+            this.activateItem(item, false);
+          }
+        });
+      }
+      container.querySelectorAll("[data-fav-song]").forEach((btn) =>
+        this.ui.contentEvents.setupHeartButton(btn, "song", btn.dataset.favSong)
+      );
+    },
+
+    // bindKeyboard: original logic preserved.
+    bindKeyboard: () => {
+      if (this.keyboardBound) return;
+      const input = document.getElementById("search-input");
+      if (!input) return;
+      this.keyboardBound = true;
+
+      input.addEventListener("keydown", (e) => {
+        if (!this.ui.state.isSearchOpen) return;
+        const items = [...document.querySelectorAll("#search-results-container [data-sr-item]")];
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (!items.length) return;
+          e.preventDefault();
+          this.activeIndex = e.key === "ArrowDown"
+            ? (this.activeIndex + 1) % items.length
+            : (this.activeIndex - 1 + items.length) % items.length;
+          items.forEach((el, i) => el.classList.toggle("sr-active", i === this.activeIndex));
+          items[this.activeIndex].scrollIntoView?.({ block: "nearest" });
+        } else if (e.key === "Enter") {
+          if (!items.length) return;
+          e.preventDefault();
+          this.activateItem(items[this.activeIndex] || items[0], false);
+        }
+      });
+    },
+  };
+
+  // VIEWS: cohesive behavior and related operations.
+  views = {
+    // renderHero: original logic preserved.
+    renderHero: (top, query) => {
+      const kindLabel = { song: "Song", artist: "Artist", album: "Album", playlist: "Playlist" };
+      let art = "", title = "", sub = "", attrs = "", playBtn = "";
+
+      if (top.kind === "song") {
+        const s = top.ref;
+        attrs = `data-sr-song="${this.escapeText(s.id)}"`;
+        art = `<img src="${this.escapeText(s.coverUrl || "")}" alt="" loading="lazy">`;
+        title = this.highlightText(s.title, query);
+        sub = `${kindLabel.song} · ${this.highlightText(s.artist || "", query)}${s.album ? ` · ${this.highlightText(s.album, query)}` : ""}`;
+        playBtn = `<button type="button" class="srHeroPlay" data-sr-play data-sr-song="${this.escapeText(s.id)}" aria-label="Play ${this.escapeText(s.title)}">${Icons.player.play(16)}</button>`;
+      } else if (top.kind === "artist") {
+        const a = top.ref;
+        const albums = a.albums ? a.albums.length : 0;
+        const songs = a.albums ? a.albums.reduce((n, alb) => n + (alb.songCount || 0), 0) : 0;
+        attrs = `data-sr-artist="${this.escapeText(a.id)}"`;
+        art = `<img src="${this.escapeText(a.imageUrl || "")}" alt="" loading="lazy">`;
+        title = this.highlightText(a.artist, query);
+        sub = `${kindLabel.artist}${a.genre ? ` · ${this.highlightText(a.genre, query)}` : ""} · ${albums} album${albums === 1 ? "" : "s"} · ${songs} song${songs === 1 ? "" : "s"}`;
+        playBtn = `<button type="button" class="srHeroPlay" data-sr-play data-sr-artist="${this.escapeText(a.id)}" aria-label="Play ${this.escapeText(a.artist)}">${Icons.player.play(16)}</button>`;
+      } else if (top.kind === "album") {
+        const al = top.ref;
+        attrs = `data-sr-album="${this.escapeText(al.albumId)}" data-artist-id="${this.escapeText(al.artistId)}"`;
+        art = `<img src="${this.escapeText(al.coverUrl || "")}" alt="" loading="lazy">`;
+        title = this.highlightText(al.albumName, query);
+        sub = `${kindLabel.album}${al.year ? ` · ${this.escapeText(al.year)}` : ""} · ${this.highlightText(al.artistName, query)} · ${al.songCount} song${al.songCount === 1 ? "" : "s"}`;
+        playBtn = `<button type="button" class="srHeroPlay" data-sr-play data-sr-album="${this.escapeText(al.albumId)}" data-artist-id="${this.escapeText(al.artistId)}" aria-label="Play ${this.escapeText(al.albumName)}">${Icons.player.play(16)}</button>`;
+      } else {
+        const p = top.ref;
+        attrs = `data-sr-playlist="${this.escapeText(p.id)}"`;
+        art = `<span class="srHeroArtFallback">${Icons.general.playlist(30)}</span>`;
+        title = this.highlightText(p.name, query);
+        sub = `${kindLabel.playlist} · ${p.songs.length} song${p.songs.length === 1 ? "" : "s"}`;
+      }
+
+      return `
+        <div class="srHero" data-sr-item ${attrs} role="button" tabindex="-1">
+          <span class="srHeroArt${top.kind === "artist" ? " round" : ""}">
+            ${art}${playBtn}
+          </span>
+          <span class="srHeroBody">
+            <span class="srHeroBadge">${Icons.general.sparkles(12)} Top result</span>
+            <span class="srHeroTitle">${title}</span>
+            <span class="srHeroSub">${sub}</span>
+          </span>
+        </div>
+      `;
+    },
+
+    // songRow: original logic preserved.
+    songRow: (song, index, query) => {
+      const isFav = this.ui.favorites.isSong(song.id);
+      return `
+        <div class="srRow" data-sr-item data-sr-song="${this.escapeText(song.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
+          <span class="srRowNum">${index + 1}</span>
+          <span class="srRowArt"><img src="${this.escapeText(song.coverUrl || "")}" alt="" loading="lazy"><span class="srRowPlay">${Icons.player.play(11)}</span></span>
+          <span class="srRowText"><span class="srRowTitle">${this.highlightText(song.title, query)}</span><span class="srRowSub">${this.highlightText(song.artist || "", query)}${song.album ? ` · ${this.highlightText(song.album, query)}` : ""}</span></span>
+          <button type="button" class="srIconBtn heart${isFav ? " favorited is-favorite" : ""}" data-fav-song="${this.escapeText(song.id)}" aria-label="Favorite ${this.escapeText(song.title)}">${this.ui.likeStatus("song", isFav, false, null)}</button>
+          <button type="button" class="srIconBtn" data-more-song="${this.escapeText(song.id)}" aria-label="More options">${Icons.general.moreVert(15)}</button>
+          <span class="srRowTime">${this.escapeText(song.duration || "")}</span>
+        </div>
+      `;
+    },
+
+    // albumCard: original logic preserved.
+    albumCard: (album, index, query) => {
+      return `
+        <div class="srCard" data-sr-item data-sr-album="${this.escapeText(album.albumId)}" data-artist-id="${this.escapeText(album.artistId)}" role="button" tabindex="-1" style="--sr-i:${index}">
+          <span class="srCardArt"><img src="${this.escapeText(album.coverUrl || "")}" alt="" loading="lazy"><button type="button" class="srCardPlay" data-sr-play data-sr-album="${this.escapeText(album.albumId)}" data-artist-id="${this.escapeText(album.artistId)}" aria-label="Play ${this.escapeText(album.albumName)}">${Icons.player.play(13)}</button></span>
+          <span class="srCardTitle">${this.highlightText(album.albumName, query)}</span>
+          <span class="srCardSub">${album.year ? `${this.escapeText(album.year)} · ` : ""}${this.highlightText(album.artistName, query)}</span>
+        </div>
+      `;
+    },
+
+    // artistCard: original logic preserved.
+    artistCard: (artist, index, query) => {
+      const albums = artist.albums ? artist.albums.length : 0;
+      return `
+        <div class="srCard srCardArtist" data-sr-item data-sr-artist="${this.escapeText(artist.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
+          <span class="srCardArt round"><img src="${this.escapeText(artist.imageUrl || "")}" alt="" loading="lazy"></span>
+          <span class="srCardTitle">${this.highlightText(artist.artist, query)}</span>
+          <span class="srCardSub">Artist · ${albums} album${albums === 1 ? "" : "s"}</span>
+        </div>
+      `;
+    },
+
+    // playlistRow: original logic preserved.
+    playlistRow: (playlist, index, query) => {
+      return `
+        <div class="srRow" data-sr-item data-sr-playlist="${this.escapeText(playlist.id)}" role="button" tabindex="-1" style="--sr-i:${index}">
+          <span class="srRowArt srRowArtPl">${Icons.general.playlist(20)}</span>
+          <span class="srRowText"><span class="srRowTitle">${this.highlightText(playlist.name, query)}</span><span class="srRowSub">Playlist · ${playlist.songs.length} song${playlist.songs.length === 1 ? "" : "s"}</span></span>
+          <span class="srRowGo">${Icons.general.arrowRight(15)}</span>
+        </div>
+      `;
+    },
+
+    // renderDropdown: original logic preserved.
+    renderDropdown: () => {
+      const query = (this.ui.state.searchQuery || "").trim();
+      if (!query) return "";
+      const { top, songs, artists, albums, playlists } = this.collectHits(query);
+      this.lastQueue = songs.map((s) => s.ref);
+
+      if (!top && !songs.length && !artists.length && !albums.length && !playlists.length) {
+        return `
+          <div class="srEmpty">
+            <span class="srEmptyIcon">${Icons.general.search(26)}</span>
+            <p class="srEmptyTitle">No results for &ldquo;${this.escapeText(query)}&rdquo;</p>
+            <p class="srEmptySub">Check the spelling, or try a different song, artist, album or playlist.</p>
+          </div>
+        `;
+      }
+
+      const section = (label, inner) => `<section class="srSection"><h4 class="srLabel">${label}</h4>${inner}</section>`;
+
+      let html = "";
+      if (top) html += this.renderHero(top, query);
+      if (songs.length) html += section("Songs", `<div class="srRows">${songs.map((h, i) => this.songRow(h.ref, i, query)).join("")}</div>`);
+      if (albums.length) html += section("Albums", `<div class="srCards">${albums.map((h, i) => this.albumCard(h.ref, i, query)).join("")}</div>`);
+      if (artists.length) html += section("Artists", `<div class="srCards">${artists.map((h, i) => this.artistCard(h.ref, i, query)).join("")}</div>`);
+      if (playlists.length) html += section("Playlists", `<div class="srRows">${playlists.map((h, i) => this.playlistRow(h.ref, i, query)).join("")}</div>`);
+
+      html += `
+        <div class="srFoot">
+          <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> navigate</span>
+          <span><kbd>&#8629;</kbd> open</span>
+          <span><kbd>esc</kbd> close</span>
+        </div>
+      `;
+      return html;
+    },
+  };
+
+  // SYNC: cohesive behavior and related operations.
+  sync = {
+    // resetResults: original logic preserved.
+    resetResults: () => {
+      const el = document.getElementById("search-results-container");
+      if (el) { el.className = "results hidden"; el.innerHTML = ""; }
+      this.activeIndex = -1;
+      this.lastQueue = null;
+    },
+
+    // updateDropdown: original logic preserved.
+    updateDropdown: async () => {
+      if (!this.ui.state.isSearchOpen) return;
+      const query = (this.ui.state.searchQuery || "").trim();
+      const el = this.getResultsEl();
+      if (!el) return;
+      if (!query) { this.resetResults(); return; }
+
+      el.className = "srResults";
+      el.innerHTML = `<div class="srEmpty"><span class="srEmptyIcon">${Icons.general.search(26)}</span><p class="srEmptyTitle">Searching…</p></div>`;
+
+      if (!this._allSongsPromise) {
+        this._allSongsPromise = window.MusicStore.loadAllSongs().catch(() => null);
+      }
+      await this._allSongsPromise;
+
+      if (!this.ui.state.isSearchOpen) return;
+      const currentQuery = (this.ui.state.searchQuery || "").trim();
+      if (!currentQuery) { this.resetResults(); return; }
+
+      el.innerHTML = this.renderDropdown();
+      this.activeIndex = -1;
+      this.attachResultEvents(el);
+    },
+  };
+
+  // UTILS: cohesive behavior and related operations.
+  utils = {
+    // getResultsEl: original logic preserved.
+    getResultsEl: () => {
+      let el = document.getElementById("search-results-container");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "search-results-container";
+        const host = document.querySelector("#search-bar .panel") || document.getElementById("search-bar");
+        host?.appendChild(el);
+      }
+      return el;
+    },
+
+    // collectHits: original logic preserved.
+    collectHits: (query) => {
+      const state = this.ui.state;
+      const lower = query.toLowerCase();
+      const score = (text) => {
+        const t = (text || "").toLowerCase();
+        if (!t || !lower) return 0;
+        if (t === lower) return 3;
+        if (t.startsWith(lower)) return 2;
+        return t.includes(lower) ? 1 : 0;
+      };
+
+      const songs = Array.from(window.MusicStore.songCache.values());
+      const songHits = songs
+        .map((song) => ({ kind: "song", ref: song, sc: Math.max(score(song.title), score(song.artist) * 0.65, score(song.album) * 0.65) }))
+        .filter((h) => h.sc > 0)
+        .sort((a, b) => b.sc - a.sc);
+
+      const artistRecords = (window.MusicStore.index || []).map((entry) => {
+        const full = window.MusicStore.artists[String(entry.id)];
+        return full || {
+          id: entry.id,
+          artist: entry.artist,
+          genre: entry.genre,
+          imageUrl: "",
+          albums: [],
+        };
+      });
+
+      const artistHits = artistRecords
+        .map((a) => ({ kind: "artist", ref: a, sc: score(a.artist) * 1.25 }))
+        .filter((h) => h.sc > 0)
+        .sort((a, b) => b.sc - a.sc);
+
+      const albumHits = [];
+      for (const album of window.MusicStore.albumCache.values()) {
+        const sc = score(album.album) * 1.15;
+        if (sc > 0) {
+          albumHits.push({
+            kind: "album",
+            ref: {
+              artistId: album.artistId,
+              albumId: album.id,
+              artistName: album.artistName,
+              albumName: album.album,
+              coverUrl: album.coverUrl,
+              year: album.year || "",
+              songCount: album.songCount || album.songs?.length || 0,
+            },
+            sc,
+          });
+        }
+      }
+      albumHits.sort((a, b) => b.sc - a.sc);
+
+      const playlistHits = (state.playlists || [])
+        .map((p) => ({ kind: "playlist", ref: p, sc: score(p.name) * 1.1 }))
+        .filter((h) => h.sc > 0)
+        .sort((a, b) => b.sc - a.sc);
+
+      const top = [artistHits[0], songHits[0], albumHits[0], playlistHits[0]].filter(Boolean).sort((a, b) => b.sc - a.sc)[0] || null;
+      const without = (list) => list.filter((h) => !top || h.ref !== top.ref);
+
+      return {
+        top,
+        songs: (top?.kind === "song" ? without(songHits) : songHits).slice(0, 5),
+        artists: (top?.kind === "artist" ? without(artistHits) : artistHits).slice(0, 6),
+        albums: (top?.kind === "album" ? without(albumHits) : albumHits).slice(0, 6),
+        playlists: (top?.kind === "playlist" ? without(playlistHits) : playlistHits).slice(0, 3),
+      };
+    },
+
+    // highlightText: original logic preserved.
+    highlightText: (text, query) => {
+      const escaped = this.escapeText(text);
+      const needle = this.escapeText(query.trim());
+      if (!needle) return escaped;
+      const rx = new RegExp("(" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+      return escaped.replace(rx, '<mark class="sr-hl">$1</mark>');
+    },
+  };
+
+  // Compatibility: flat method names still delegate to their original implementations.
+  openSearch(...args) {
+    return this.controls.openSearch(...args);
+  }
+  closeSearch(...args) {
+    return this.controls.closeSearch(...args);
+  }
+  async activateItem(...args) {
+    return this.controls.activateItem(...args);
+  }
+  attachResultEvents(...args) {
+    return this.events.attachResultEvents(...args);
+  }
+  bindKeyboard(...args) {
+    return this.events.bindKeyboard(...args);
+  }
+  renderHero(...args) {
+    return this.views.renderHero(...args);
+  }
+  songRow(...args) {
+    return this.views.songRow(...args);
+  }
+  albumCard(...args) {
+    return this.views.albumCard(...args);
+  }
+  artistCard(...args) {
+    return this.views.artistCard(...args);
+  }
+  playlistRow(...args) {
+    return this.views.playlistRow(...args);
+  }
+  renderDropdown(...args) {
+    return this.views.renderDropdown(...args);
+  }
+  resetResults(...args) {
+    return this.sync.resetResults(...args);
+  }
+  async updateDropdown(...args) {
+    return this.sync.updateDropdown(...args);
+  }
+  getResultsEl(...args) {
+    return this.utils.getResultsEl(...args);
+  }
+  collectHits(...args) {
+    return this.utils.collectHits(...args);
+  }
+  highlightText(...args) {
+    return this.utils.highlightText(...args);
+  }
 }
 
 // ////////////////////////////////////////////////////////////////////////
